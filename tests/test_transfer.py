@@ -331,3 +331,32 @@ def test_existing_database_stays_usable_after_upgrade(application):
         upgraded.test_client().get("/transfer/export/json").json["products"][0]["name"]
         == "Старый продукт"
     )
+
+
+@pytest.mark.parametrize("extension", ["json", "csv", "xlsx"])
+def test_graph_demo_files_ready_to_import(application, extension):
+    from app import ROOT, cheapest
+
+    data = (ROOT / "examples" / ("demo-basket." + extension)).read_bytes()
+    response = upload(application.test_client(), data, extension)
+    assert response.status_code == 302
+    with database(application) as db:
+        assert db.execute("SELECT count(*) FROM products").fetchone()[0] == 10
+        assert db.execute("SELECT count(*) FROM prices").fetchone()[0] == 145
+        assert db.execute("SELECT count(DISTINCT date) FROM prices").fetchone()[0] == 5
+        july = calculate(db, 1, "2026-07-01")
+        october = calculate(db, 1, "2026-10-01")
+        november = calculate(db, 1, "2026-11-01")
+        assert cheapest(july)["name"] == "Учебная Лавка"
+        assert cheapest(october)["name"] == "Учебный Маркет"
+        assert cheapest(november)["total"] == Decimal("1819.00")
+        assert not november[2]["complete"]
+        assert november[2]["total"] < cheapest(november)["total"]
+    generated = application.test_client().get(
+        "/transfer/export/" + extension + "?demo=1"
+    )
+    assert generated.status_code == 200
+    decoded = validate_data(
+        decode_file(generated.data, extension), positive_decimal, parse_date
+    )
+    assert len(decoded["prices"]) == 145

@@ -433,3 +433,56 @@ def sample_data():
             },
         ],
     }
+
+
+def demo_data():
+    """Fictional learning dataset with changing winners and an incomplete store."""
+    products = [
+        ("Учебный картофель", "кг", "3", "55"),
+        ("Учебное молоко", "л", "2", "95"),
+        ("Учебный хлеб", "шт.", "2", "52"),
+        ("Учебные яйца", "шт.", "10", "12"),
+        ("Учебное куриное филе", "кг", "1", "390"),
+        ("Учебный рис", "кг", "1", "115"),
+        ("Учебные яблоки", "кг", "2", "135"),
+        ("Учебное сливочное масло", "кг", "0.2", "1100"),
+        ("Учебный сахар", "кг", "1", "78"),
+        ("Учебная морковь", "кг", "1", "48"),
+    ]
+    dates = ["2026-07-01", "2026-08-01", "2026-09-01", "2026-10-01", "2026-11-01"]
+    shops = [
+        ("Учебная Лавка", ["1", "1.06", "1.02", "1.11", "1.07"]),
+        ("Учебный Маркет", ["1.12", "1.05", "1.09", "1.03", "1.14"]),
+        ("Учебный Дискаунтер", ["0.9", "0.95", "0.97", "1", "0.96"]),
+    ]
+    data = empty_data()
+    data["baskets"] = [{"id": 1, "name": "Учебная корзина для графиков"}]
+    for product_id, (name, unit, quantity, base_price) in enumerate(products, 1):
+        data["products"].append({"id": product_id, "name": name, "unit": unit})
+        data["items"].append(
+            {
+                "id": product_id,
+                "basket_id": 1,
+                "product_id": product_id,
+                "quantity": quantity,
+            }
+        )
+    for store_id, (name, factors) in enumerate(shops, 1):
+        data["stores"].append({"id": store_id, "name": name})
+        for day, factor in zip(dates, factors):
+            for product_id, product in enumerate(products, 1):
+                if store_id == 3 and product_id == 2:
+                    continue
+                price = (Decimal(product[3]) * Decimal(factor)).quantize(
+                    Decimal("0.01")
+                )
+                data["prices"].append(
+                    {
+                        "id": len(data["prices"]) + 1,
+                        "store_id": store_id,
+                        "product_id": product_id,
+                        "date": day,
+                        "price": str(price),
+                    }
+                )
+    return data

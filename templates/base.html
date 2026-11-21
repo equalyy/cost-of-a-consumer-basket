@@ -75,10 +75,12 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1">
+        <script src="{{ url_for('static',filename='theme.js') }}"></script>
         <title>
             {% block title %}Сравнение{% endblock %}
         · Корзина</title>
         <link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
+        <link rel="stylesheet" href="{{ url_for('static',filename='theme.css') }}">
         <script defer src="{{ url_for('static',filename='vendor/chart.umd.js') }}"></script><script defer src="{{ url_for('static',filename='app.js') }}"></script>
     </head>
     <body>
@@ -117,7 +119,33 @@
                 <div>
                     Моё пространство <span>/</span> <strong>{{ {'comparison':'Сравнение','baskets':'Мои корзины','prices':'Магазины и цены','dynamics':'Динамика','transfer':'Перенос данных'}.get(nav,'Корзина') }}</strong>
                 </div>
-                <span class="local-status"><i></i> Данные на вашем устройстве {{ icon("info") }}</span>
+                <section class="topbar-actions">
+                    <span class="local-status"><i></i> Данные на вашем устройстве {{ icon("info") }}</span>
+                    <button type="button"
+                            class="theme-toggle"
+                            id="theme-toggle"
+                            aria-label="Включить тёмную тему"
+                            aria-pressed="false">
+                        <svg class="icon theme-sun"
+                             viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="1.7"
+                             aria-hidden="true">
+                            <circle cx="12" cy="12" r="4" />
+                            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2" />
+                        </svg>
+                        <svg class="icon theme-moon"
+                             viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="1.7"
+                             aria-hidden="true">
+                            <path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z" />
+                        </svg>
+                        <span id="theme-label">Светлая</span>
+                    </button>
+                </section>
             </header>
             <main>
                 {% with messages=get_flashed_messages(with_categories=true) %}

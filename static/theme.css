@@ -1,0 +1,315 @@
+/* Neon accents in both themes. Theme colors also feed Chart.js through CSS variables. */
+:root {
+  color-scheme: light;
+  --purple: #8538ed;
+  --purple-dark: #7324d7;
+  --accent-soft: #f1e8ff;
+  --chart-grid: #eeebf5;
+  --chart-label: #716380;
+  --chart-full: #8e42f5;
+  --chart-other: #bb95f5;
+  --chart-missing: #e7e0f0;
+  --chart-label-missing: #9c90aa;
+  --chart-tooltip: #292035;
+  --chart-line-1: #8e42f5;
+  --chart-line-2: #229c83;
+  --chart-line-3: #d49a42;
+  --chart-line-4: #6685d9;
+  --chart-line-5: #cc74a4;
+}
+body {
+  background-image: radial-gradient(
+    ellipse at 92% 0%,
+    #a744ff08,
+    transparent 60%
+  );
+}
+.brand-symbol {
+  box-shadow: 0 0 22px #a447ff32;
+}
+.btn-primary {
+  background: linear-gradient(110deg, #8538ed, #a044f2);
+  box-shadow: 0 4px 16px #9f42ff25;
+}
+.btn-primary:hover {
+  background: linear-gradient(110deg, #7324d7, #9d32ed);
+  box-shadow: 0 5px 22px #9f42ff40;
+}
+.best-card {
+  background: linear-gradient(115deg, #7b2de4, #ab43f7);
+  box-shadow: 0 6px 25px #9b43ff30;
+}
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.theme-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 34px;
+  border: 1px solid #e5d8fa;
+  border-radius: 20px;
+  background: #f8f3ff;
+  color: #803cce;
+  padding: 6px 12px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.theme-toggle .icon {
+  width: 15px;
+  height: 15px;
+}
+.theme-moon {
+  display: none;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --purple: #bc84ff;
+  --purple-dark: #caa0ff;
+  --ink: #f0eaf8;
+  --muted: #a79ab7;
+  --border: #30243f;
+  --surface: #181222;
+  --bg: #0d0913;
+  --green: #60e6be;
+  --accent-soft: #2a183e;
+  --chart-grid: #30243e;
+  --chart-label: #bdafcf;
+  --chart-full: #b16cff;
+  --chart-other: #7044ab;
+  --chart-missing: #3b2c4c;
+  --chart-label-missing: #a28caf;
+  --chart-tooltip: #362247;
+  --chart-line-1: #ba7bff;
+  --chart-line-2: #56e7ba;
+  --chart-line-3: #ffc96c;
+  --chart-line-4: #83a6ff;
+  --chart-line-5: #ff91d3;
+}
+[data-theme="dark"] body {
+  background-image: radial-gradient(
+    ellipse at 95% 0%,
+    #b047ff16,
+    transparent 52%
+  );
+}
+[data-theme="dark"] .sidebar,
+[data-theme="dark"] .topbar {
+  background: #120d1b;
+}
+[data-theme="dark"] .panel,
+[data-theme="dark"] .stat-card,
+[data-theme="dark"] .filters,
+[data-theme="dark"] .transfer-summary {
+  background: var(--surface);
+}
+[data-theme="dark"] .best-card {
+  background: linear-gradient(115deg, #6f20d9, #b03bf0);
+  border-color: #be73ff70;
+  box-shadow:
+    0 0 30px #9f36ff30,
+    inset 0 1px 0 #e6baff45;
+}
+[data-theme="dark"] .brand-symbol {
+  background: linear-gradient(140deg, #8328f2, #c24dff);
+  box-shadow: 0 0 24px #ad43ff50;
+}
+[data-theme="dark"] .brand-dot {
+  text-shadow: 0 0 12px #b16cff;
+}
+[data-theme="dark"] .nav-link {
+  color: #aa9ab9;
+}
+[data-theme="dark"] .nav-link.active,
+[data-theme="dark"] .nav-link:hover {
+  background: #2a183d;
+  color: #c997ff;
+}
+[data-theme="dark"] .nav-link.active {
+  border: 1px solid #a657ff40;
+  box-shadow: inset 3px 0 0 #b768ff;
+}
+[data-theme="dark"] .nav-dot {
+  box-shadow: 0 0 10px #bb7aff;
+}
+[data-theme="dark"] .sidebar-note,
+[data-theme="dark"] .avatar {
+  background: #21152e;
+  color: #caa0ff;
+}
+[data-theme="dark"] .btn-primary {
+  color: white;
+  background: linear-gradient(110deg, #8b31ed, #b244ee);
+  border-color: #b75cff65;
+  box-shadow: 0 0 17px #a73eff26;
+}
+[data-theme="dark"] .btn-primary:hover {
+  box-shadow: 0 0 25px #b94dff55;
+}
+[data-theme="dark"] .btn-secondary {
+  color: #ca9bff;
+  background: #29183d;
+  border-color: #4b2a68;
+}
+[data-theme="dark"] .btn-dark {
+  background: #332043;
+  border-color: #624080;
+  color: #edddff;
+}
+[data-theme="dark"] .theme-toggle {
+  background: #29173c;
+  border-color: #72439a;
+  color: #dbb4ff;
+  box-shadow: 0 0 15px #a73dff1c;
+}
+[data-theme="dark"] .theme-sun {
+  display: none;
+}
+[data-theme="dark"] .theme-moon {
+  display: inline-block;
+}
+[data-theme="dark"] input,
+[data-theme="dark"] select {
+  background: #110c19;
+  color: #e6dbf1;
+  border-color: #493459;
+}
+[data-theme="dark"] input::placeholder {
+  color: #84718f;
+}
+[data-theme="dark"] .filters input,
+[data-theme="dark"] .filters select {
+  background: transparent;
+  color: #e5d5f4;
+}
+[data-theme="dark"] input:focus,
+[data-theme="dark"] select:focus {
+  border-color: #bb7aff;
+  outline-color: #a94cff35;
+}
+[data-theme="dark"] .store-row.winner {
+  background: #271736;
+  border-color: #6f3c974f;
+}
+[data-theme="dark"] .store-avatar,
+[data-theme="dark"] .stat-icon.lavender {
+  background: #2f1a43;
+  color: #c993ff;
+}
+[data-theme="dark"] .store-avatar.color-2,
+[data-theme="dark"] .stat-icon.green {
+  background: #132c27;
+  color: #69dfb9;
+}
+[data-theme="dark"] .store-avatar.color-3 {
+  background: #322418;
+  color: #f0bd80;
+}
+[data-theme="dark"] .unit-tag,
+[data-theme="dark"] .count-tag {
+  background: #251931;
+  color: #b9a3cb;
+}
+[data-theme="dark"] .pale-bg {
+  background: var(--chart-missing);
+}
+[data-theme="dark"] th {
+  background: #1e152a;
+  color: #baa7cd;
+}
+[data-theme="dark"] td {
+  border-bottom-color: #30223c;
+}
+[data-theme="dark"] .best-column {
+  background: #20132f;
+}
+[data-theme="dark"] tfoot td {
+  background: #20152c;
+}
+[data-theme="dark"] .table-best {
+  background: #39204e;
+  color: #d1a3ff;
+}
+[data-theme="dark"] .missing-price {
+  background: #342819;
+  color: #f0c388;
+}
+[data-theme="dark"] .product-symbol {
+  background: #2b2230;
+  color: #d6b38f;
+}
+[data-theme="dark"] .basket-choice {
+  color: #b7a6c7;
+}
+[data-theme="dark"] .basket-choice.selected {
+  background: #2c183e;
+  color: #c99bff;
+}
+[data-theme="dark"] .flash {
+  background: #122d25;
+  color: #7de2be;
+}
+[data-theme="dark"] .flash.error,
+[data-theme="dark"] .field-error {
+  background: #381a2a;
+  color: #ffadc7;
+}
+[data-theme="dark"] .icon-button:hover {
+  background: #381a2a;
+  color: #ffadc7;
+}
+[data-theme="dark"] .up {
+  background: #38251c;
+  color: #ffbc94;
+}
+[data-theme="dark"] .warning {
+  color: #e7b779;
+}
+[data-theme="dark"] .change-badge.good {
+  background: #143128;
+}
+[data-theme="dark"] .panel-footnote,
+[data-theme="dark"] .info-note {
+  border-top-color: #30223c;
+}
+[data-theme="dark"] .stat-label,
+[data-theme="dark"] .panel-heading p,
+[data-theme="dark"] .page-heading p,
+[data-theme="dark"] .section-caption,
+[data-theme="dark"] .store-info small,
+[data-theme="dark"] .stack-form label,
+[data-theme="dark"] .form-help,
+[data-theme="dark"] .transfer-summary span,
+[data-theme="dark"] .chart-legend,
+[data-theme="dark"] .chart-legend span,
+[data-theme="dark"] .panel-footnote,
+[data-theme="dark"] .info-note,
+[data-theme="dark"] .sidebar-note p,
+[data-theme="dark"] footer {
+  color: #ae9cbd;
+}
+[data-theme="dark"] .topbar strong,
+[data-theme="dark"] .empty h2,
+[data-theme="dark"] .empty h3 {
+  color: #dac7ec;
+}
+[data-theme="dark"] .stat-value small {
+  color: #b29ac8;
+}
+[data-theme="dark"] .best-card .stat-label,
+[data-theme="dark"] .best-card .stat-value small {
+  color: #f2dfff;
+}
+@media (max-width: 700px) {
+  .theme-toggle {
+    min-height: 30px;
+    padding: 5px 9px;
+    font-size: 9px;
+  }
+  .topbar-actions {
+    gap: 7px;
+  }
+}

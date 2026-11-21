@@ -21,10 +21,13 @@ from flask import (
     url_for,
 )
 
+from database_migrations import repair_windows_units
+
 from data_transfer import (
     MIME,
     TransferError,
     decode_file,
+    demo_data,
     encode_file,
     export_data,
     merge_data,
@@ -169,13 +172,24 @@ def create_app(test_config=None):
             connection.close()
 
     with app.app_context():
-        db().executescript((ROOT / "schema.sql").read_text())
+        db().executescript((ROOT / "schema.sql").read_text(encoding="utf-8"))
         db().commit()
+        app.config["DATABASE_REPAIR_BACKUP"] = repair_windows_units(
+            db(), app.config["DATABASE"]
+        )
 
     @app.before_request
     def csrf_protection():
         if "csrf" not in session:
             session["csrf"] = secrets.token_hex(32)
+        if app.config.get("DATABASE_REPAIR_BACKUP") and not session.get(
+            "utf8_repair_seen"
+        ):
+            flash(
+                "Исправлена кодировка ограничений старой базы. Продукты можно добавлять. Резервная копия базы сохранена рядом с исходным файлом.",
+                "success",
+            )
+            session["utf8_repair_seen"] = True
         if request.method == "POST" and not hmac.compare_digest(
             session["csrf"], request.form.get("csrf", "")
         ):
@@ -484,8 +498,11 @@ def create_app(test_config=None):
     def download_data(file_format):
         if file_format not in MIME:
             abort(404)
+        is_demo = request.args.get("demo") == "1"
         is_template = request.args.get("template") == "1"
-        if is_template:
+        if is_demo:
+            data = demo_data()
+        elif is_template:
             data = sample_data()
         else:
             # A read transaction keeps related tables in a single consistent snapshot.
@@ -493,7 +510,13 @@ def create_app(test_config=None):
                 db().execute("BEGIN")
                 data = export_data(db())
         payload = encode_file(data, file_format)
-        prefix = "basket-template" if is_template else "basket-backup"
+        prefix = (
+            "basket-demo"
+            if is_demo
+            else "basket-template"
+            if is_template
+            else "basket-backup"
+        )
         response = send_file(
             io.BytesIO(payload),
             mimetype=MIME[file_format],

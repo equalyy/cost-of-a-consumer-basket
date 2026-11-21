@@ -82,6 +82,25 @@
     <section class="panel detail-panel">
         <div class="panel-heading">
             <div>
+                <h2>Готовые данные для проверки графиков</h2>
+                <p>10 продуктов · 3 магазина · 5 дат цен · один неполный магазин. Все данные вымышленные и учебные.</p>
+            </div>
+        </div>
+        <div class="stack-form">
+            <p class="form-help">
+                Скачайте файл и импортируйте его в форме выше. Для сравнения и динамики выберите «Учебная корзина для графиков», период с 01.07.2026 по 01.11.2026. Линии растут и снижаются, самый выгодный магазин меняется по датам. Итог «Учебной Лавки» на 01.11.2026 — 1 819,00 ₽.
+            </p>
+            <div class="download-buttons">
+                {% for format in ['json','xlsx','csv'] %}
+                    <a class="btn btn-primary"
+                       href="{{ url_for('download_data',file_format=format,demo=1) }}">Данные для графиков · {{ format|upper }}</a>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+    <section class="panel detail-panel">
+        <div class="panel-heading">
+            <div>
                 <h2>Шаблоны для заполнения</h2>
                 <p>В каждом примере — вымышленные учебные данные. Итог учебной корзины — 260,00 ₽.</p>
             </div>
