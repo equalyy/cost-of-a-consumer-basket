@@ -1,0 +1,46 @@
+КОРЗИНА — инструкция для первого запуска
+
+1. Распакуйте архив в обычную папку на компьютере.
+2. Установите Python 3.12 с https://www.python.org/downloads/ .
+   На Windows при установке отметьте Add python.exe to PATH.
+3. Откройте терминал в папке, где лежит app.py.
+   Windows: откройте эту папку в Проводнике, напишите powershell
+   в адресной строке и нажмите Enter.
+
+WINDOWS — выполняйте команды по одной строке:
+py -3 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe -m flask --app app seed-demo
+.venv\Scripts\python.exe app.py
+
+MACOS / LINUX — выполняйте команды по одной строке:
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m flask --app app seed-demo
+.venv/bin/python app.py
+
+4. Откройте в браузере http://127.0.0.1:5000 .
+   Во время работы приложения оставляйте окно терминала открытым.
+   Остановка: Ctrl+C в терминале.
+
+Для последующих запусков нужна только последняя команда для вашей ОС.
+Данные сохраняются в instance/basket.sqlite3.
+Демонстрационные магазины и цены вымышлены.
+
+ЗАГРУЗКА ИСХОДНОГО КОДА НА GITHUB
+Откройте https://github.com/equalyy/cost-of-a-consumer-basket .
+Для пустого репозитория нажмите uploading an existing file.
+Если файлы уже есть, используйте Add file -> Upload files.
+Перетащите в окно содержимое распакованной папки consumer-basket.
+На верхнем уровне должны быть app.py, requirements.txt, schema.sql,
+README.md, .gitignore и папки templates, static, tests.
+В поле сообщения напишите: Добавлено приложение анализа корзины.
+Нажмите Commit changes.
+
+Загружайте чистую распакованную копию исходников. После локального
+запуска появляются .venv, instance и кеши Python. В instance хранятся
+личные записи и ключ сессии. Их оставляйте на вашем компьютере.
+При загрузке через браузер проверяйте список файлов вручную.
+.gitignore применяется при работе через Git / GitHub Desktop.
+
+Подробное описание приложения и проверок есть в README.md.
