@@ -347,8 +347,8 @@ def test_graph_demo_files_ready_to_import(application, extension):
         july = calculate(db, 1, "2026-07-01")
         october = calculate(db, 1, "2026-10-01")
         november = calculate(db, 1, "2026-11-01")
-        assert cheapest(july)["name"] == "Учебная Лавка"
-        assert cheapest(october)["name"] == "Учебный Маркет"
+        assert cheapest(july)["name"] == "Лавка"
+        assert cheapest(october)["name"] == "Маркет"
         assert cheapest(november)["total"] == Decimal("1819.00")
         assert not november[2]["complete"]
         assert november[2]["total"] < cheapest(november)["total"]

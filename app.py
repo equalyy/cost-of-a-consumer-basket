@@ -21,6 +21,7 @@ from flask import (
     url_for,
 )
 
+from launcher import instance_id
 from database_migrations import repair_windows_units
 
 from data_transfer import (
@@ -226,6 +227,13 @@ def create_app(test_config=None):
             flash(str(error), "error")
             start = end = latest
         return baskets, basket, start, end
+
+    @app.get("/health")
+    def health():
+        return {
+            "application": "consumer-basket",
+            "instance": instance_id(app.config["DATABASE"]),
+        }
 
     @app.get("/")
     def comparison():
