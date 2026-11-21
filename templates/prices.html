@@ -37,7 +37,7 @@
                             <option value="">Выберите продукт</option>
                             {% for p in products %}
                                 <option value="{{ p.id }}"
-                                        {{ 'selected' if request.form.get("product_id") == p.id|string }}>{{ p.name }} · {{ p.unit }}
+                                        {{ 'selected' if request.form.get("product_id") == p.id|string or selected_product == p.id }}>{{ p.name }} · {{ p.unit }}
                                 </option>
                             {% endfor %}
                         </select>
@@ -112,9 +112,11 @@
                         <label class="unit-field">
                             Единица <span class="required">*</span>
                             <select name="unit">
-                                <option>кг</option>
-                                <option>л</option>
-                                <option>шт.</option>
+                                {% for unit in ['кг', 'л', 'шт.'] %}
+                                    <option value="{{ unit }}"
+                                            {{ 'selected' if request.form.get('unit', 'кг') == unit }}>{{ unit }}
+                                    </option>
+                                {% endfor %}
                             </select>
                         </label>
                     </div>
@@ -124,6 +126,38 @@
             </section>
         </div>
     </div>
+    <section class="panel detail-panel">
+        <div class="panel-heading">
+            <div>
+                <h2>Справочник продуктов · {{ products|length }}</h2>
+                <p>Все созданные продукты, включая продукты без цен и вне корзин</p>
+            </div>
+        </div>
+        <div class="table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Продукт</th>
+                        <th>Единица измерения</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for product in products %}
+                        <tr>
+                            <td>
+                                <strong>{{ product.name }}</strong>
+                            </td>
+                            <td>{{ product.unit }}</td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="2" class="muted">Продуктов пока нет. Создайте первый продукт в форме выше.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
     <section class="panel detail-panel">
         <div class="panel-heading">
             <div>

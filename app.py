@@ -1,4 +1,5 @@
 import hmac
+import io
 import os
 import secrets
 import sqlite3
@@ -16,7 +17,19 @@ from flask import (
     render_template,
     request,
     session,
+    send_file,
     url_for,
+)
+
+from data_transfer import (
+    MIME,
+    TransferError,
+    decode_file,
+    encode_file,
+    export_data,
+    merge_data,
+    sample_data,
+    validate_data,
 )
 
 ROOT = Path(__file__).resolve().parent
@@ -113,6 +126,8 @@ def create_app(test_config=None):
             "BASKET_DATABASE", str(ROOT / "instance" / "basket.sqlite3")
         ),
         SECRET_KEY=os.environ.get("SECRET_KEY"),
+        MAX_CONTENT_LENGTH=10 * 1024 * 1024,
+        SESSION_COOKIE_SAMESITE="Lax",
     )
     if test_config:
         app.config.update(test_config)
@@ -171,7 +186,7 @@ def create_app(test_config=None):
 
     @app.context_processor
     def common():
-        return {"csrf": session.get("csrf", ""), "nav": request.endpoint, "icons": True}
+        return {"csrf": session.get("csrf", ""), "nav": request.endpoint}
 
     def selection():
         baskets = db().execute("SELECT * FROM baskets ORDER BY id").fetchall()
@@ -326,9 +341,27 @@ def create_app(test_config=None):
                     unit = request.form.get("unit")
                     if unit not in ("кг", "л", "шт."):
                         raise ValueError("Выберите единицу измерения.")
+                    name = checked_name("name", "Название продукта")
+                    existing = (
+                        db()
+                        .execute("SELECT * FROM products WHERE name=?", (name,))
+                        .fetchone()
+                    )
+                    if existing:
+                        if existing["unit"] != unit:
+                            raise ValueError(
+                                f"Продукт «{existing['name']}» уже есть с единицей {existing['unit']}. "
+                                "Выберите эту единицу или укажите другое название."
+                            )
+                        flash(
+                            f"Продукт «{existing['name']}» уже доступен в списке. Можно внести его цену или добавить в корзину.",
+                            "success",
+                        )
+                        return redirect(
+                            url_for("prices", selected_product=existing["id"])
+                        )
                     db().execute(
-                        "INSERT INTO products(name,unit) VALUES (?,?)",
-                        (checked_name("name", "Название продукта"), unit),
+                        "INSERT INTO products(name,unit) VALUES (?,?)", (name, unit)
                     )
                 elif action == "price":
                     store_id = require_id("store_id", "stores")
@@ -353,11 +386,23 @@ def create_app(test_config=None):
                 return redirect(url_for("prices"))
             except (ValueError, sqlite3.IntegrityError) as error:
                 db().rollback()
-                errors[action] = (
-                    "Запись с таким названием уже существует."
-                    if isinstance(error, sqlite3.IntegrityError)
-                    else str(error)
-                )
+                if isinstance(error, sqlite3.IntegrityError):
+                    if (
+                        getattr(error, "sqlite_errorname", "")
+                        == "SQLITE_CONSTRAINT_UNIQUE"
+                    ):
+                        errors[action] = (
+                            "Название уже используется. Найдите запись в справочнике ниже."
+                        )
+                    else:
+                        app.logger.warning(
+                            "Record validation failed for %s: %s", action, error
+                        )
+                        errors[action] = (
+                            "Запись не сохранена. Проверьте обязательные поля, единицу измерения и связанные записи."
+                        )
+                else:
+                    errors[action] = str(error)
         stores = db().execute("SELECT * FROM stores ORDER BY id").fetchall()
         products = db().execute("SELECT * FROM products ORDER BY name").fetchall()
         store_id = request.args.get("store", type=int)
@@ -378,8 +423,86 @@ def create_app(test_config=None):
             store_id=store_id,
             product_id=product_id,
             today=date.today().isoformat(),
+            selected_product=request.args.get("selected_product", type=int),
             errors=errors,
         ), 422 if errors else 200
+
+    @app.errorhandler(413)
+    def file_too_large(error):
+        return render_template(
+            "transfer.html",
+            errors=["Файл слишком большой. Максимум 10 МБ."],
+            counts=transfer_counts(),
+        ), 413
+
+    def transfer_counts():
+        return {
+            table: db().execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+            for table in ("products", "stores", "baskets", "items", "prices")
+        }
+
+    @app.route("/transfer", methods=["GET", "POST"])
+    def transfer():
+        errors = []
+        if request.method == "POST":
+            uploaded = request.files.get("file")
+            try:
+                if not uploaded or not uploaded.filename:
+                    raise TransferError("Выберите файл CSV, XLSX или JSON.")
+                file_format = Path(uploaded.filename).suffix.lower().lstrip(".")
+                if file_format not in MIME:
+                    raise TransferError(
+                        "Поддерживаются .csv, .xlsx и .json. Старый формат .xls сохраните как .xlsx."
+                    )
+                data = validate_data(
+                    decode_file(uploaded.read(), file_format),
+                    positive_decimal,
+                    parse_date,
+                )
+                summary = merge_data(db(), data, request.form.get("mode", "keep"))
+                flash(
+                    f"Импорт завершён. Добавлено — {summary['added']}, обновлено — {summary['updated']}, без изменений — {summary['skipped']}.",
+                    "success",
+                )
+                return redirect(url_for("transfer"))
+            except TransferError as error:
+                errors = error.errors
+            except sqlite3.Error:
+                db().rollback()
+                app.logger.exception("Data import failed")
+                errors = [
+                    "Импорт отменён. База данных занята или содержит конфликтующие записи. Повторите попытку после завершения других операций."
+                ]
+        return render_template(
+            "transfer.html",
+            counts=transfer_counts(),
+            errors=errors,
+            mode=request.form.get("mode", "keep"),
+        ), 422 if errors else 200
+
+    @app.get("/transfer/export/<file_format>")
+    def download_data(file_format):
+        if file_format not in MIME:
+            abort(404)
+        is_template = request.args.get("template") == "1"
+        if is_template:
+            data = sample_data()
+        else:
+            # A read transaction keeps related tables in a single consistent snapshot.
+            with db():
+                db().execute("BEGIN")
+                data = export_data(db())
+        payload = encode_file(data, file_format)
+        prefix = "basket-template" if is_template else "basket-backup"
+        response = send_file(
+            io.BytesIO(payload),
+            mimetype=MIME[file_format],
+            as_attachment=True,
+            download_name=f"{prefix}-{date.today().isoformat()}.{file_format}",
+            max_age=0,
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.get("/dynamics")
     def dynamics():

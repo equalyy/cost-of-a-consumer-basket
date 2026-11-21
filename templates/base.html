@@ -86,7 +86,7 @@
             <a class="brand" href="{{ url_for('comparison') }}"><span class="brand-symbol">{{ icon("basket") }}</span>корзина<span class="brand-dot">.</span></a>
             <div class="workspace-label">ЛИЧНОЕ ПРОСТРАНСТВО</div>
             <nav aria-label="Главная навигация">
-                {% for endpoint,label,glyph in [('comparison','Сравнение','compare'),('baskets','Мои корзины','basket'),('prices','Магазины и цены','store'),('dynamics','Динамика','trend')] %}
+                {% for endpoint,label,glyph in [('comparison','Сравнение','compare'),('baskets','Мои корзины','basket'),('prices','Магазины и цены','store'),('dynamics','Динамика','trend'),('transfer','Перенос данных','arrow')] %}
                     <a href="{{ url_for(endpoint) }}"
                        class="nav-link {{ 'active' if nav == endpoint }}"
                        {% if nav == endpoint %}aria-current="page"{% endif %}>{{ icon(glyph) }}{{ label }}
@@ -115,7 +115,7 @@
         <div class="main-shell">
             <header class="topbar">
                 <div>
-                    Моё пространство <span>/</span> <strong>{{ {'comparison':'Сравнение','baskets':'Мои корзины','prices':'Магазины и цены','dynamics':'Динамика'}.get(nav,'Корзина') }}</strong>
+                    Моё пространство <span>/</span> <strong>{{ {'comparison':'Сравнение','baskets':'Мои корзины','prices':'Магазины и цены','dynamics':'Динамика','transfer':'Перенос данных'}.get(nav,'Корзина') }}</strong>
                 </div>
                 <span class="local-status"><i></i> Данные на вашем устройстве {{ icon("info") }}</span>
             </header>
