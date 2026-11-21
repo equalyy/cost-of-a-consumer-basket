@@ -390,3 +390,122 @@ html[data-theme="dark"] {
     gap: 7px;
   }
 }
+
+/* The destructive confirmation uses the active theme and an explicit delay. */
+.reset-section {
+  border-color: #ff466a55;
+}
+.reset-description {
+  padding: 0 24px 24px;
+}
+.reset-open {
+  color: #dc274c;
+  background: #fff2f5;
+  border-color: #ff527d77;
+}
+[data-theme="dark"] .reset-open {
+  color: #ff8caa;
+  background: #321627;
+  border-color: #ff4c8655;
+}
+.reset-dialog {
+  width: min(480px, calc(100% - 32px));
+  max-height: calc(100% - 40px);
+  padding: 30px;
+  margin: auto;
+  border: 1px solid #ff527d66;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow:
+    0 22px 90px #0006,
+    0 0 35px #ff386019;
+}
+.reset-dialog::backdrop {
+  background: #080410aa;
+  backdrop-filter: blur(6px);
+}
+.reset-dialog h2 {
+  font-size: 22px;
+  margin-bottom: 14px;
+}
+.reset-dialog p {
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+.reset-warning-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  margin-bottom: 20px;
+  background: #ff365518;
+  color: #f43b67;
+  border: 1px solid #ff365533;
+}
+.reset-warning-icon .icon {
+  width: 24px;
+  height: 24px;
+}
+.reset-dialog .reset-file-note {
+  font-size: 10px;
+}
+.reset-dialog .reset-status {
+  min-height: 44px;
+  margin: 20px 0;
+  color: var(--ink);
+  font-size: 11px;
+}
+.reset-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.reset-actions .btn {
+  min-width: 125px;
+  min-height: 42px;
+}
+.reset-delete:not(:disabled) {
+  background: linear-gradient(110deg, #ff284e, #ff346d);
+  color: #fff;
+  border-color: #ff7095;
+  box-shadow:
+    0 0 22px #ff245d77,
+    inset 0 1px 0 #fff3;
+}
+.reset-delete:not(:disabled):hover {
+  background: #ff174d;
+  box-shadow: 0 0 30px #ff245d99;
+}
+.reset-delete:disabled {
+  background: #d9dce2;
+  color: #68717e;
+  border-color: #cdd1d9;
+  box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
+}
+[data-theme="dark"] .reset-delete:disabled {
+  background: #383640;
+  color: #a49eac;
+  border-color: #4c4656;
+}
+@media (max-width: 700px) {
+  .reset-section .panel-heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .reset-dialog {
+    padding: 24px;
+  }
+  .reset-actions {
+    flex-wrap: wrap;
+  }
+  .reset-actions .btn {
+    flex: 1;
+    min-width: 100px;
+  }
+}

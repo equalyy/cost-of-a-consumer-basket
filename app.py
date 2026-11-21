@@ -6,8 +6,10 @@ import sqlite3
 from datetime import date
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
+from time import time
 
 import click
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 from flask import (
     Flask,
     abort,
@@ -148,6 +150,9 @@ def create_app(test_config=None):
             with os.fdopen(descriptor, "w") as key_file:
                 key_file.write(secrets.token_hex(32))
         app.config["SECRET_KEY"] = key_path.read_text()
+    reset_signer = URLSafeTimedSerializer(
+        app.config["SECRET_KEY"], salt="clear-data-confirmation"
+    )
     app.jinja_env.filters["money"] = money
     app.jinja_env.filters["cents"] = lambda value: money(Decimal(value) / 100)
     app.jinja_env.filters["qty"] = lambda value: format(
@@ -512,6 +517,92 @@ def create_app(test_config=None):
             errors=errors,
             mode=request.form.get("mode", "keep"),
         ), 422 if errors else 200
+
+    @app.post("/data/reset/prepare")
+    def prepare_reset():
+        with db():
+            db().execute(
+                "INSERT OR IGNORE INTO metadata(key,value) VALUES ('reset_generation',?)",
+                (secrets.token_hex(32),),
+            )
+            generation = (
+                db()
+                .execute("SELECT value FROM metadata WHERE key='reset_generation'")
+                .fetchone()[0]
+            )
+        confirmation = reset_signer.dumps(
+            {
+                "generation": generation,
+                "csrf": session["csrf"],
+                "issued_at": time(),
+            }
+        )
+        response = app.json.response({"confirmation": confirmation, "wait_seconds": 3})
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.post("/data/reset")
+    def reset_data():
+        try:
+            confirmation = reset_signer.loads(
+                request.form.get("confirmation", ""), max_age=300
+            )
+            age = time() - confirmation["issued_at"]
+            if not hmac.compare_digest(confirmation["csrf"], session["csrf"]):
+                raise ValueError("Откройте окно подтверждения заново.")
+            if age < 3:
+                raise ValueError("Подождите 3 секунды перед удалением данных.")
+            if age > 300:
+                raise ValueError("Подтверждение истекло. Откройте окно очистки заново.")
+        except BadSignature:
+            flash(
+                "Подтверждение недействительно или истекло. Откройте окно очистки заново.",
+                "error",
+            )
+            return redirect(url_for("transfer"), code=303)
+        except ValueError as error:
+            flash(str(error), "error")
+            return redirect(url_for("transfer"), code=303)
+        try:
+            db().execute("BEGIN IMMEDIATE")
+            generation = (
+                db()
+                .execute("SELECT value FROM metadata WHERE key='reset_generation'")
+                .fetchone()
+            )
+            if not generation or not hmac.compare_digest(
+                generation[0], confirmation["generation"]
+            ):
+                db().rollback()
+                flash(
+                    "Это подтверждение уже использовано. Откройте окно очистки заново.",
+                    "error",
+                )
+                return redirect(url_for("transfer"), code=303)
+            for table in (
+                "items",
+                "prices",
+                "baskets",
+                "products",
+                "stores",
+                "metadata",
+            ):
+                db().execute(f"DELETE FROM {table}")
+            db().commit()
+        except sqlite3.Error:
+            db().rollback()
+            app.logger.exception("Full data reset failed")
+            flash(
+                "Очистка отменена. Данные сохранены. Повторите попытку после завершения других операций.",
+                "error",
+            )
+            return redirect(url_for("transfer"), code=303)
+        session["csrf"] = secrets.token_hex(32)
+        flash(
+            "Все продукты, магазины, корзины и цены удалены из базы приложения.",
+            "success",
+        )
+        return redirect(url_for("transfer"), code=303)
 
     @app.get("/transfer/export/<file_format>")
     def download_data(file_format):
