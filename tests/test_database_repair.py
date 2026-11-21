@@ -123,3 +123,48 @@ def test_repair_rolls_back_if_existing_links_are_broken(tmp_path):
             ).fetchone()
             is None
         )
+
+
+def test_old_demo_names_are_renamed_without_losing_records(tmp_path):
+    path = tmp_path / "names.sqlite3"
+    config = {"TESTING": True, "SECRET_KEY": "test", "DATABASE": str(path)}
+    create_app(config)
+    with sqlite3.connect(path) as db:
+        db.execute("INSERT INTO products(id,name,unit) VALUES (1,'Картофель','кг')")
+        db.execute(
+            "INSERT INTO products(id,name,unit) VALUES (2,'Учебный картофель','кг')"
+        )
+        db.execute(
+            "INSERT INTO products(id,name,unit) VALUES (3,'Учебная морковь','кг')"
+        )
+        db.execute("INSERT INTO stores(id,name) VALUES (1,'Учебная Лавка')")
+        db.execute(
+            "INSERT INTO baskets(id,name) VALUES (1,'Учебная корзина для графиков')"
+        )
+        db.execute(
+            "INSERT INTO items(id,basket_id,product_id,quantity) VALUES (1,1,2,'2')"
+        )
+        db.execute(
+            "INSERT INTO prices(id,store_id,product_id,date,cents) VALUES (1,1,2,'2026-01-01',8000)"
+        )
+    app = create_app(config)
+    backup = app.config["DEMO_NAMES_BACKUP"]
+    assert backup.is_file()
+    with sqlite3.connect(path) as db:
+        db.row_factory = sqlite3.Row
+        names = [r[0] for r in db.execute("SELECT name FROM products ORDER BY id")]
+        assert names == ["Картофель", "Картофель (2)", "Морковь"]
+        assert db.execute("SELECT name FROM stores").fetchone()[0] == "Лавка"
+        assert (
+            db.execute("SELECT name FROM baskets").fetchone()[0]
+            == "Корзина для графиков"
+        )
+        assert calculate(db, 1, "2026-01-01")[0]["total"] == Decimal("160.00")
+        assert db.execute("SELECT product_id FROM items").fetchone()[0] == 2
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+    with sqlite3.connect(backup) as db:
+        assert (
+            db.execute("SELECT name FROM products WHERE id=2").fetchone()[0]
+            == "Учебный картофель"
+        )
+    assert create_app(config).config["DEMO_NAMES_BACKUP"] is None

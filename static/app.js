@@ -33,6 +33,7 @@ if (chartData && window.Chart) {
   }
   Chart.defaults.color = palette().label;
   const commonOptions = {
+    animation: false,
     responsive: true,
     maintainAspectRatio: false,
     interaction: { intersect: false, mode: "index" },
@@ -144,6 +145,10 @@ if (chartData && window.Chart) {
           backgroundColor: colors[index % colors.length],
           tension: 0,
           borderWidth: 3,
+          borderDash: index % 2 ? [6, 4] : [],
+          pointStyle: ["circle", "rectRot", "triangle", "rect", "star"][
+            index % 5
+          ],
           pointRadius: 5,
           pointHoverRadius: 7,
           pointBorderWidth: 3,

@@ -76,3 +76,66 @@ def repair_windows_units(db, database_path):
     finally:
         db.execute("PRAGMA foreign_keys=ON")
     return backup_path
+
+
+LEGACY_DEMO_NAMES = {
+    "products": {
+        "Учебный картофель": "Картофель",
+        "Учебное молоко": "Молоко",
+        "Учебный хлеб": "Хлеб",
+        "Учебные яйца": "Яйца",
+        "Учебное куриное филе": "Куриное филе",
+        "Учебный рис": "Рис",
+        "Учебные яблоки": "Яблоки",
+        "Учебное сливочное масло": "Сливочное масло",
+        "Учебный сахар": "Сахар",
+        "Учебная морковь": "Морковь",
+    },
+    "stores": {
+        "Учебная Лавка": "Лавка",
+        "Учебный Маркет": "Маркет",
+        "Учебный Дискаунтер": "Дискаунтер",
+        "Учебный магазин": "Магазин",
+    },
+    "baskets": {
+        "Учебная корзина для графиков": "Корзина для графиков",
+        "Учебная корзина": "Корзина",
+    },
+}
+
+
+def normalize_legacy_demo_names(db, database_path):
+    pending = []
+    for table, replacements in LEGACY_DEMO_NAMES.items():
+        for row in db.execute(f"SELECT id,name FROM {table} ORDER BY id"):
+            if row["name"] in replacements:
+                pending.append(
+                    (table, row["id"], row["name"], replacements[row["name"]])
+                )
+    if not pending:
+        return None
+    backup_path = Path(
+        str(database_path) + f".before-demo-names-{uuid4().hex[:10]}.sqlite3"
+    )
+    with sqlite3.connect(backup_path) as backup:
+        db.backup(backup)
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        for table, record_id, old_name, base_name in pending:
+            current = db.execute(
+                f"SELECT name FROM {table} WHERE id=?", (record_id,)
+            ).fetchone()
+            if not current or current["name"] != old_name:
+                continue
+            used = {row["name"] for row in db.execute(f"SELECT name FROM {table}")}
+            new_name = base_name
+            suffix = 2
+            while new_name in used:
+                new_name = f"{base_name} ({suffix})"
+                suffix += 1
+            db.execute(f"UPDATE {table} SET name=? WHERE id=?", (new_name, record_id))
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return backup_path

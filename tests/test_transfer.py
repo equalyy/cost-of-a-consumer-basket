@@ -337,7 +337,10 @@ def test_existing_database_stays_usable_after_upgrade(application):
 def test_graph_demo_files_ready_to_import(application, extension):
     from app import ROOT, cheapest
 
-    data = (ROOT / "examples" / ("demo-basket." + extension)).read_bytes()
+    data = (ROOT / "examples" / ("basket-data." + extension)).read_bytes()
+    decoded_file = decode_file(data, extension)
+    for table in ("products", "stores", "baskets"):
+        assert all("учебн" not in row["name"].lower() for row in decoded_file[table])
     response = upload(application.test_client(), data, extension)
     assert response.status_code == 302
     with database(application) as db:

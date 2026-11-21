@@ -8,12 +8,9 @@
   } catch {
     // The toggle also works when browser storage is unavailable.
   }
-  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   root.dataset.theme = ["light", "dark"].includes(savedTheme)
     ? savedTheme
-    : prefersDark
-      ? "dark"
-      : "light";
+    : "dark";
 
   document.addEventListener("DOMContentLoaded", () => {
     const toggle = document.getElementById("theme-toggle");

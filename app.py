@@ -21,8 +21,8 @@ from flask import (
     url_for,
 )
 
-from launcher import instance_id
-from database_migrations import repair_windows_units
+from launcher import instance_id, source_version
+from database_migrations import repair_windows_units, normalize_legacy_demo_names
 
 from data_transfer import (
     MIME,
@@ -135,6 +135,7 @@ def create_app(test_config=None):
     )
     if test_config:
         app.config.update(test_config)
+    app.config["SOURCE_VERSION"] = source_version()
     Path(app.config["DATABASE"]).parent.mkdir(parents=True, exist_ok=True)
     if not app.config["SECRET_KEY"]:
         key_path = ROOT / "instance" / "session.key"
@@ -178,6 +179,9 @@ def create_app(test_config=None):
         app.config["DATABASE_REPAIR_BACKUP"] = repair_windows_units(
             db(), app.config["DATABASE"]
         )
+        app.config["DEMO_NAMES_BACKUP"] = normalize_legacy_demo_names(
+            db(), app.config["DATABASE"]
+        )
 
     @app.before_request
     def csrf_protection():
@@ -191,6 +195,12 @@ def create_app(test_config=None):
                 "success",
             )
             session["utf8_repair_seen"] = True
+        if app.config.get("DEMO_NAMES_BACKUP") and not session.get("demo_names_seen"):
+            flash(
+                "Обновлены названия старых примеров. Данные и связи сохранены. Резервная копия базы создана рядом с исходным файлом.",
+                "success",
+            )
+            session["demo_names_seen"] = True
         if request.method == "POST" and not hmac.compare_digest(
             session["csrf"], request.form.get("csrf", "")
         ):
@@ -233,6 +243,7 @@ def create_app(test_config=None):
         return {
             "application": "consumer-basket",
             "instance": instance_id(app.config["DATABASE"]),
+            "source_version": app.config["SOURCE_VERSION"],
         }
 
     @app.get("/")
@@ -519,7 +530,7 @@ def create_app(test_config=None):
                 data = export_data(db())
         payload = encode_file(data, file_format)
         prefix = (
-            "basket-demo"
+            "basket-data"
             if is_demo
             else "basket-template"
             if is_template
@@ -674,4 +685,4 @@ def create_app(test_config=None):
 
 
 if __name__ == "__main__":
-    create_app().run(host="127.0.0.1", port=5000)
+    create_app().run(host="127.0.0.1", port=int(os.environ.get("BASKET_PORT", "5000")))

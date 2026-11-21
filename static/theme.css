@@ -1,43 +1,44 @@
 /* Neon accents in both themes. Theme colors also feed Chart.js through CSS variables. */
 :root {
   color-scheme: light;
-  --purple: #8538ed;
-  --purple-dark: #7324d7;
-  --accent-soft: #f1e8ff;
-  --chart-grid: #eeebf5;
-  --chart-label: #716380;
-  --chart-full: #8e42f5;
-  --chart-other: #bb95f5;
-  --chart-missing: #e7e0f0;
-  --chart-label-missing: #9c90aa;
-  --chart-tooltip: #292035;
-  --chart-line-1: #8e42f5;
-  --chart-line-2: #229c83;
-  --chart-line-3: #d49a42;
-  --chart-line-4: #6685d9;
-  --chart-line-5: #cc74a4;
+  --purple: #007da8;
+  --purple-dark: #00668f;
+  --accent-soft: #e2f9ff;
+  --chart-grid: #dbeef7;
+  --chart-label: #345b72;
+  --chart-full: #008ad6;
+  --chart-other: #9b4dff;
+  --chart-missing: #d0eaf5;
+  --chart-label-missing: #6c8c9d;
+  --chart-tooltip: #15394e;
+  --chart-line-1: #008ad6;
+  --chart-line-2: #943eff;
+  --chart-line-3: #4778f6;
+  --chart-line-4: #b850ff;
+  --chart-line-5: #00a4ce;
 }
 body {
   background-image: radial-gradient(
     ellipse at 92% 0%,
-    #a744ff08,
+    #12bfff12,
     transparent 60%
   );
 }
 .brand-symbol {
-  box-shadow: 0 0 22px #a447ff32;
+  box-shadow: 0 0 22px #00bdff38;
 }
 .btn-primary {
-  background: linear-gradient(110deg, #8538ed, #a044f2);
-  box-shadow: 0 4px 16px #9f42ff25;
+  color: #073c52;
+  background: linear-gradient(110deg, #75edff, #18c9f1);
+  box-shadow: 0 4px 16px #00aeea2e;
 }
 .btn-primary:hover {
-  background: linear-gradient(110deg, #7324d7, #9d32ed);
-  box-shadow: 0 5px 22px #9f42ff40;
+  background: linear-gradient(110deg, #51e4ff, #00bde9);
+  box-shadow: 0 5px 22px #00b4ee45;
 }
 .best-card {
-  background: linear-gradient(115deg, #7b2de4, #ab43f7);
-  box-shadow: 0 6px 25px #9b43ff30;
+  background: linear-gradient(115deg, #76edff, #25c7f3);
+  box-shadow: 0 6px 25px #00b9f238;
 }
 .topbar-actions {
   display: flex;
@@ -50,10 +51,10 @@ body {
   justify-content: center;
   gap: 8px;
   min-height: 34px;
-  border: 1px solid #e5d8fa;
+  border: 1px solid #a2e7f6;
   border-radius: 20px;
-  background: #f8f3ff;
-  color: #803cce;
+  background: #eafbff;
+  color: #006b92;
   padding: 6px 12px;
   font-size: 10px;
   font-weight: 700;
@@ -64,6 +65,81 @@ body {
 }
 .theme-moon {
   display: none;
+}
+[data-theme="light"] {
+  --bg: #f4fbff;
+  --border: #dceef5;
+  --ink: #203e50;
+}
+[data-theme="light"] .brand-symbol {
+  background: linear-gradient(130deg, #008cce, #06c8ee);
+}
+[data-theme="light"] .nav-link.active,
+[data-theme="light"] .nav-link:hover {
+  background: #e0f8ff;
+  color: #007da8;
+}
+[data-theme="light"] .sidebar-note,
+[data-theme="light"] .avatar,
+[data-theme="light"] .stat-icon.lavender {
+  background: #e9faff;
+  color: #007da8;
+}
+[data-theme="light"] .btn-secondary {
+  background: #e6faff;
+  border-color: #b6ebf7;
+  color: #006e98;
+}
+[data-theme="light"] .btn-dark {
+  background: #155571;
+}
+[data-theme="light"] .best-card {
+  color: #063e55;
+}
+[data-theme="light"] .best-card .stat-label,
+[data-theme="light"] .best-card .stat-value small {
+  color: #155771;
+}
+[data-theme="light"] .light-badge {
+  background: #ffffff55;
+  border-color: #ffffff70;
+}
+[data-theme="light"] .store-row.winner {
+  background: #edfbff;
+  border-color: #b6eaf7;
+}
+[data-theme="light"] .store-avatar {
+  background: #e4f7ff;
+  color: #0096c7;
+}
+[data-theme="light"] .best-column {
+  background: #f2fcff;
+}
+[data-theme="light"] th {
+  background: #f1faff;
+}
+[data-theme="light"] tfoot td {
+  background: #f4fcff;
+}
+[data-theme="light"] .table-best,
+[data-theme="light"] .basket-choice.selected {
+  background: #dff7ff;
+  color: #007da8;
+}
+[data-theme="light"] input:focus,
+[data-theme="light"] select:focus {
+  outline-color: #00baf22b;
+  border-color: #32c3ed;
+}
+.purple-bg {
+  background: linear-gradient(
+    90deg,
+    var(--chart-full) 50%,
+    var(--chart-other) 50%
+  );
+}
+.pale-bg {
+  background: var(--chart-missing);
 }
 html[data-theme="dark"] {
   color-scheme: dark;
@@ -78,16 +154,16 @@ html[data-theme="dark"] {
   --accent-soft: #2a183e;
   --chart-grid: #30243e;
   --chart-label: #bdafcf;
-  --chart-full: #b16cff;
-  --chart-other: #7044ab;
-  --chart-missing: #3b2c4c;
-  --chart-label-missing: #a28caf;
+  --chart-full: #44c7ff;
+  --chart-other: #bb7bff;
+  --chart-missing: #263b52;
+  --chart-label-missing: #95a9c0;
   --chart-tooltip: #362247;
-  --chart-line-1: #ba7bff;
-  --chart-line-2: #56e7ba;
-  --chart-line-3: #ffc96c;
-  --chart-line-4: #83a6ff;
-  --chart-line-5: #ff91d3;
+  --chart-line-1: #44c7ff;
+  --chart-line-2: #bb7bff;
+  --chart-line-3: #7396ff;
+  --chart-line-4: #db9dff;
+  --chart-line-5: #6fe5ff;
 }
 [data-theme="dark"] body {
   background-image: radial-gradient(
@@ -147,6 +223,7 @@ html[data-theme="dark"] {
   box-shadow: 0 0 17px #a73eff26;
 }
 [data-theme="dark"] .btn-primary:hover {
+  background: linear-gradient(110deg, #7324d7, #9d32ed);
   box-shadow: 0 0 25px #b94dff55;
 }
 [data-theme="dark"] .btn-secondary {
