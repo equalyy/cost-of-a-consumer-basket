@@ -67,8 +67,11 @@ body {
   display: none;
 }
 [data-theme="light"] {
-  --bg: #f4fbff;
-  --border: #dceef5;
+  --bg: #c4d3df;
+  --surface: #dbe6ee;
+  --muted: #4e6577;
+  --accent-soft: #c3dce9;
+  --border: #acc3d3;
   --ink: #203e50;
 }
 [data-theme="light"] .brand-symbol {
@@ -76,18 +79,18 @@ body {
 }
 [data-theme="light"] .nav-link.active,
 [data-theme="light"] .nav-link:hover {
-  background: #e0f8ff;
+  background: #b7dcea;
   color: #007da8;
 }
 [data-theme="light"] .sidebar-note,
 [data-theme="light"] .avatar,
 [data-theme="light"] .stat-icon.lavender {
-  background: #e9faff;
+  background: #c5dce8;
   color: #007da8;
 }
 [data-theme="light"] .btn-secondary {
-  background: #e6faff;
-  border-color: #b6ebf7;
+  background: #c9e3ed;
+  border-color: #99cbdc;
   color: #006e98;
 }
 [data-theme="light"] .btn-dark {
@@ -105,31 +108,115 @@ body {
   border-color: #ffffff70;
 }
 [data-theme="light"] .store-row.winner {
-  background: #edfbff;
-  border-color: #b6eaf7;
+  background: #c9e1ec;
+  border-color: #a3cbdc;
 }
 [data-theme="light"] .store-avatar {
-  background: #e4f7ff;
+  background: #c4dfec;
   color: #0096c7;
 }
 [data-theme="light"] .best-column {
-  background: #f2fcff;
+  background: #cfe1ec;
 }
 [data-theme="light"] th {
-  background: #f1faff;
+  background: #cbdde9;
+  color: #526c7f;
 }
 [data-theme="light"] tfoot td {
-  background: #f4fcff;
+  background: #d1e0eb;
 }
 [data-theme="light"] .table-best,
 [data-theme="light"] .basket-choice.selected {
-  background: #dff7ff;
+  background: #bdddea;
   color: #007da8;
 }
 [data-theme="light"] input:focus,
 [data-theme="light"] select:focus {
   outline-color: #00baf22b;
   border-color: #32c3ed;
+}
+[data-theme="light"] body {
+  background-image: radial-gradient(
+    ellipse at 92% 0%,
+    #70bbd910,
+    transparent 60%
+  );
+}
+[data-theme="light"] .sidebar,
+[data-theme="light"] .topbar {
+  background-color: #d0dee8;
+}
+[data-theme="light"] .panel,
+[data-theme="light"] .stat-card:not(.best-card),
+[data-theme="light"] .filters,
+[data-theme="light"] .transfer-summary {
+  background-color: var(--surface);
+}
+[data-theme="light"] input,
+[data-theme="light"] select {
+  background-color: #e3ecf2;
+  border-color: #adc5d5;
+  color: var(--ink);
+}
+[data-theme="light"] .filters input,
+[data-theme="light"] .filters select {
+  background-color: transparent;
+}
+[data-theme="light"] .theme-toggle {
+  background-color: #cadfe9;
+  border-color: #a3c7d8;
+}
+[data-theme="light"] .unit-tag,
+[data-theme="light"] .count-tag {
+  background-color: #cbdce7;
+  color: var(--muted);
+}
+[data-theme="light"] .product-symbol {
+  background-color: #d0e0e8;
+  color: #66899f;
+}
+[data-theme="light"] td {
+  border-bottom-color: #c4d6e2;
+}
+[data-theme="light"] .panel-footnote,
+[data-theme="light"] .info-note {
+  border-top-color: #c4d6e2;
+}
+[data-theme="light"] .stat-label,
+[data-theme="light"] .filters label span,
+[data-theme="light"] .currency,
+[data-theme="light"] .panel-heading p,
+[data-theme="light"] .page-heading p,
+[data-theme="light"] .section-caption,
+[data-theme="light"] .store-info small,
+[data-theme="light"] .stack-form label,
+[data-theme="light"] .form-help,
+[data-theme="light"] .transfer-summary span,
+[data-theme="light"] .chart-legend,
+[data-theme="light"] .chart-legend span,
+[data-theme="light"] .panel-footnote,
+[data-theme="light"] .info-note,
+[data-theme="light"] .sidebar-note p,
+[data-theme="light"] .workspace-label,
+[data-theme="light"] .eyebrow,
+[data-theme="light"] .profile small,
+[data-theme="light"] .local-status,
+[data-theme="light"] .topbar,
+[data-theme="light"] .nav-link,
+[data-theme="light"] footer {
+  color: var(--muted);
+}
+[data-theme="light"] .topbar strong {
+  color: var(--ink);
+}
+[data-theme="light"] tfoot small:not(.good):not(.warning) {
+  color: var(--muted);
+}
+[data-theme="light"] .stat-card:not(.best-card) .stat-value small {
+  color: #6a8397;
+}
+[data-theme="light"] input::placeholder {
+  color: #6e8293;
 }
 .purple-bg {
   background: linear-gradient(
