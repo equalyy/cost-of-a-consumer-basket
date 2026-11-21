@@ -107,6 +107,7 @@ def calculate(db, basket_id, on_date):
                 store,
                 total=total.quantize(CENT, rounding=ROUND_HALF_UP),
                 complete=bool(items) and not missing,
+                known_count=len(items) - len(missing),
                 missing=missing,
                 lines=lines,
             )
@@ -218,12 +219,16 @@ def create_app(test_config=None):
     def common():
         return {"csrf": session.get("csrf", ""), "nav": request.endpoint}
 
-    def selection():
+    def basket_selection():
         baskets = db().execute("SELECT * FROM baskets ORDER BY id").fetchall()
         selected = request.args.get("basket", type=int)
         basket = next(
             (b for b in baskets if b["id"] == selected), baskets[0] if baskets else None
         )
+        return baskets, basket
+
+    def selection():
+        baskets, basket = basket_selection()
         latest = (
             db().execute("SELECT MAX(date) FROM prices").fetchone()[0]
             or date.today().isoformat()
@@ -283,9 +288,110 @@ def create_app(test_config=None):
             chart=chart,
         )
 
+    def receipt_context(basket):
+        with db():
+            db().execute("BEGIN")
+            stores = db().execute("SELECT * FROM stores ORDER BY id").fetchall()
+            store_ids = {store["id"] for store in stores}
+            latest = (
+                db().execute("SELECT max(date) FROM prices").fetchone()[0]
+                or date.today().isoformat()
+            )
+            receipt_errors = []
+            try:
+                on_date = parse_date(request.args.get("date", latest))
+            except ValueError as error:
+                receipt_errors.append(str(error))
+                on_date = latest
+            selected_ids, selected = [], set()
+            for index in range(1, 4):
+                raw = request.args.get(f"shop{index}", "")
+                store_id = request.args.get(f"shop{index}", type=int)
+                if raw and store_id not in store_ids:
+                    receipt_errors.append(
+                        f"Магазин в столбце {index} недоступен. Выберите существующий магазин."
+                    )
+                    store_id = None
+                if store_id is not None and store_id in selected:
+                    receipt_errors.append("Выберите разные магазины в трёх столбцах.")
+                    store_id = None
+                selected_ids.append(store_id)
+                selected.add(store_id)
+            quotes = {row["id"]: row for row in calculate(db(), basket["id"], on_date)}
+            items = (
+                db()
+                .execute(
+                    "SELECT i.*,p.name,p.unit FROM items i JOIN products p ON p.id=i.product_id WHERE basket_id=? ORDER BY i.id",
+                    (basket["id"],),
+                )
+                .fetchall()
+            )
+            slots = [
+                {"number": index + 1, "quote": quotes.get(store_id)}
+                for index, store_id in enumerate(selected_ids)
+            ]
+            rows, mixed_total, mixed_missing = [], Decimal(0), []
+            for index, item in enumerate(items):
+                cells = [
+                    slot["quote"]["lines"][index] if slot["quote"] else None
+                    for slot in slots
+                ]
+                prices = [
+                    cell["price"]
+                    for cell in cells
+                    if cell is not None and cell["price"] is not None
+                ]
+                minimum = min(prices) if prices else None
+                if minimum is None:
+                    mixed_missing.append(item["name"])
+                else:
+                    mixed_total += Decimal(item["quantity"]) * minimum
+                rows.append({"item": item, "cells": cells, "minimum": minimum})
+            return {
+                "basket": basket,
+                "items": items,
+                "stores": stores,
+                "slots": slots,
+                "receipt_rows": rows,
+                "receipt_date": on_date,
+                "receipt_errors": receipt_errors,
+                "receipt_params": {
+                    "date": on_date,
+                    **{
+                        f"shop{index + 1}": store_id or ""
+                        for index, store_id in enumerate(selected_ids)
+                    },
+                },
+                "has_selected_stores": any(selected_ids),
+                "mixed": {
+                    "total": mixed_total.quantize(CENT, rounding=ROUND_HALF_UP),
+                    "missing": mixed_missing,
+                    "known_count": len(items) - len(mixed_missing),
+                    "complete": bool(items) and not mixed_missing,
+                },
+            }
+
+    @app.get("/baskets/<int:basket_id>/receipt")
+    def basket_receipt(basket_id):
+        basket = (
+            db().execute("SELECT * FROM baskets WHERE id=?", (basket_id,)).fetchone()
+        )
+        if basket is None:
+            abort(404)
+        response = app.make_response(
+            render_template("basket_receipt.html", **receipt_context(basket))
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     @app.route("/baskets", methods=["GET", "POST"])
     def baskets():
         errors = {}
+        view_params = {
+            name: request.args[name]
+            for name in ("date", "shop1", "shop2", "shop3")
+            if name in request.args
+        }
         if request.method == "POST":
             action = request.form.get("action")
             try:
@@ -296,7 +402,9 @@ def create_app(test_config=None):
                     )
                     db().commit()
                     flash("Корзина создана.", "success")
-                    return redirect(url_for("baskets", basket=cursor.lastrowid))
+                    return redirect(
+                        url_for("baskets", basket=cursor.lastrowid, **view_params)
+                    )
                 basket_id = require_id("basket_id", "baskets")
                 if action == "delete":
                     db().execute("DELETE FROM baskets WHERE id=?", (basket_id,))
@@ -318,7 +426,7 @@ def create_app(test_config=None):
                     raise ValueError("Неизвестное действие.")
                 db().commit()
                 flash("Состав корзины сохранён.", "success")
-                return redirect(url_for("baskets", basket=basket_id))
+                return redirect(url_for("baskets", basket=basket_id, **view_params))
             except (ValueError, sqlite3.IntegrityError) as error:
                 db().rollback()
                 errors[action] = (
@@ -326,22 +434,16 @@ def create_app(test_config=None):
                     if isinstance(error, sqlite3.IntegrityError)
                     else str(error)
                 )
-        all_baskets, basket, _, _ = selection()
-        items = (
-            db()
-            .execute(
-                "SELECT i.*,p.name,p.unit FROM items i JOIN products p ON p.id=i.product_id WHERE basket_id=? ORDER BY i.id",
-                (basket["id"],),
-            )
-            .fetchall()
+        all_baskets, basket = basket_selection()
+        context = (
+            receipt_context(basket)
             if basket
-            else []
+            else {"basket": None, "items": [], "receipt_params": {}}
         )
         return render_template(
             "baskets.html",
             baskets=all_baskets,
-            basket=basket,
-            items=items,
+            **context,
             products=db().execute("SELECT * FROM products ORDER BY name").fetchall(),
             errors=errors,
         ), 422 if errors else 200
@@ -668,16 +770,36 @@ def create_app(test_config=None):
                 rows.append(
                     dict(
                         store,
-                        old=first["total"] if first["complete"] else None,
+                        old=first["total"] if first["known_count"] else None,
+                        old_complete=first["complete"],
+                        old_missing=first["missing"],
                         delta=delta,
                     )
                 )
                 chart["datasets"].append(
                     {
-                        "label": store["name"],
+                        "store_name": store["name"],
+                        "label": store["name"]
+                        + (
+                            " · известные позиции"
+                            if any(
+                                not snapshot[index]["complete"]
+                                and snapshot[index]["known_count"]
+                                for snapshot in snapshots
+                            )
+                            else ""
+                        ),
                         "data": [
-                            float(s[index]["total"]) if s[index]["complete"] else None
-                            for s in snapshots
+                            float(snapshot[index]["total"])
+                            if snapshot[index]["known_count"]
+                            else None
+                            for snapshot in snapshots
+                        ],
+                        "complete": [
+                            snapshot[index]["complete"] for snapshot in snapshots
+                        ],
+                        "missing": [
+                            snapshot[index]["missing"] for snapshot in snapshots
                         ],
                     }
                 )

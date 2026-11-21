@@ -1,9 +1,13 @@
 "use strict";
 
-document.querySelectorAll("form[data-confirm]").forEach((form) => {
-  form.addEventListener("submit", (event) => {
-    if (!window.confirm(form.dataset.confirm)) event.preventDefault();
-  });
+document.addEventListener("submit", (event) => {
+  const form = event.target;
+  if (
+    form.matches("form[data-confirm]") &&
+    !window.confirm(form.dataset.confirm)
+  ) {
+    event.preventDefault();
+  }
 });
 
 const chartData = document.getElementById("chart-data");
@@ -160,6 +164,24 @@ if (chartData && window.Chart) {
         ...commonOptions,
         plugins: {
           ...commonOptions.plugins,
+          tooltip: {
+            ...commonOptions.plugins.tooltip,
+            callbacks: {
+              label: (context) =>
+                `${context.dataset.store_name || context.dataset.label}: ${currency.format(context.parsed.y)}`,
+              afterLabel: (context) => {
+                if (!context.dataset.complete) return "";
+                if (context.dataset.complete[context.dataIndex])
+                  return "Полная корзина";
+                const missing =
+                  context.dataset.missing[context.dataIndex] || [];
+                return [
+                  "Известные позиции",
+                  ...missing.map((name) => "Нет цены: " + name),
+                ];
+              },
+            },
+          },
           legend: {
             display: true,
             position: "bottom",

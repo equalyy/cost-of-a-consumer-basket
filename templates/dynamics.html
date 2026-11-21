@@ -33,7 +33,7 @@
                         aria-label="Линейный график стоимости корзины по датам"></canvas>
             </div>
             <div class="panel-footnote">
-                {{ icon("info") }} На всём периоде используются текущие состав и количества. Пропуски означают неполные данные.
+                {{ icon("info") }} На всём периоде используются текущие состав и количества. При пропусках показана сумма известных позиций. Подсказка точки перечисляет отсутствующие цены.
             </div>
         </section>
         <section class="panel detail-panel">
@@ -57,8 +57,18 @@
                                 <td>
                                     <strong>{{ row.name }}</strong>
                                 </td>
-                                <td class="number">{{ row.old|money }} ₽</td>
-                                <td class="number">{{ row.total|money if row.complete else '—' }} ₽</td>
+                                <td class="number">
+                                    {{ row.old|money }} ₽
+                                    {% if row.old_missing %}
+                                        <small class="partial-total">Известные позиции · нет цен {{ row.old_missing|length }}</small>
+                                    {% endif %}
+                                </td>
+                                <td class="number">
+                                    {{ row.total|money if row.known_count else '—' }} ₽
+                                    {% if row.missing %}
+                                        <small class="partial-total">Известные позиции · нет цен {{ row.missing|length }}</small>
+                                    {% endif %}
+                                </td>
                                 <td class="number">{{ row.delta.amount|signed if row.delta else '—' }}</td>
                                 <td class="number">
                                     <span class="{{ 'warning' if row.delta and row.delta.amount > 0 else 'good' }}">{{ row.delta.percent|signed if row.delta else '—' }}
