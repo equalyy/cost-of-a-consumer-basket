@@ -1,3 +1,6 @@
+# Проверки восстановления старой Windows-базы и прежних названий примеров.
+# Временные базы намеренно повреждаются, чтобы проверить копию, откат и связи.
+
 import sqlite3
 from decimal import Decimal
 
@@ -7,10 +10,11 @@ from app import ROOT, calculate, create_app
 from database_migrations import WINDOWS_UNITS
 
 
+# Создаёт временную базу с намеренно испорченным Windows-ограничением единиц.
 def windows_database(path, encoding="cp1251"):
     with sqlite3.connect(path) as db:
         db.executescript((ROOT / "schema.sql").read_bytes().decode(encoding))
-        # Existing valid business data can predate the malformed CHECK clause.
+        # Корректные рабочие записи могли существовать ещё до повреждения CHECK-ограничения.
         db.execute("PRAGMA ignore_check_constraints=ON")
         db.execute(
             "INSERT INTO products(id,name,unit) VALUES (7,'Сохранённый картофель','кг')"
@@ -31,6 +35,7 @@ def windows_database(path, encoding="cp1251"):
         db.execute("CREATE INDEX custom_product_name ON products(name)")
 
 
+# Проверяет восстановление единиц, сохранение ID и связей, резервную копию и повторный запуск.
 @pytest.mark.parametrize("encoding", ["cp1251", "cp1252"])
 def test_windows_repair_preserves_data_links_and_backup(tmp_path, encoding):
     path = tmp_path / "old.sqlite3"
@@ -86,6 +91,7 @@ def test_windows_repair_preserves_data_links_and_backup(tmp_path, encoding):
     assert len(list(tmp_path.glob("*.before-utf8-fix-*.sqlite3"))) == 1
 
 
+# Проверяет, что новая корректная UTF-8-схема не требует восстановления.
 def test_fresh_schema_reads_utf8_and_needs_no_repair(tmp_path):
     path = tmp_path / "new.sqlite3"
     app = create_app(
@@ -98,6 +104,7 @@ def test_fresh_schema_reads_utf8_and_needs_no_repair(tmp_path):
         assert db.execute("SELECT count(*) FROM products").fetchone()[0] == 3
 
 
+# Проверяет полный откат восстановления, если в старой базе обнаружены повреждённые связи.
 def test_repair_rolls_back_if_existing_links_are_broken(tmp_path):
     path = tmp_path / "broken.sqlite3"
     windows_database(path)
@@ -125,6 +132,7 @@ def test_repair_rolls_back_if_existing_links_are_broken(tmp_path):
         )
 
 
+# Проверяет переименование старых примеров, конфликты имён и сохранение исходных записей.
 def test_old_demo_names_are_renamed_without_losing_records(tmp_path):
     path = tmp_path / "names.sqlite3"
     config = {"TESTING": True, "SECRET_KEY": "test", "DATABASE": str(path)}

@@ -1,3 +1,7 @@
+# Проверки основной серверной логики: расчёты, формы, даты и сохранение записей.
+# pytest создаёт отдельную временную SQLite-базу для каждого теста.
+# Главные контрольные суммы из ТЗ: 260 и 286 рублей, прирост 26 рублей и 10%.
+
 import sqlite3
 from decimal import Decimal
 
@@ -6,6 +10,7 @@ import pytest
 from app import calculate, cheapest, create_app, difference, positive_decimal
 
 
+# Фикстура pytest: создаёт тестовое Flask-приложение с временной базой и отдельным секретом.
 @pytest.fixture
 def application(tmp_path):
     return create_app(
@@ -17,6 +22,7 @@ def application(tmp_path):
     )
 
 
+# Отправляет тестовую форму с действительным CSRF-токеном из текущей сессии.
 def post(client, path, data):
     client.get(path)
     with client.session_transaction() as session:
@@ -24,12 +30,14 @@ def post(client, path, data):
     return client.post(path, data={**data, "csrf": token})
 
 
+# Открывает соединение с временной базой для проверки сохранённых значений.
 def connection(application):
     db = sqlite3.connect(application.config["DATABASE"])
     db.row_factory = sqlite3.Row
     return db
 
 
+# Заполняет базу двумя продуктами и двумя магазинами для контрольного расчёта из ТЗ.
 def prepare(client):
     assert (
         post(client, "/baskets", {"action": "create", "name": "Тестовая"}).status_code
@@ -75,6 +83,7 @@ def prepare(client):
         )
 
 
+# Проверяет суммы 260/286, прирост 10%, цену на дату и исключение неполного магазина.
 def test_acceptance_calculation_missing_and_dates(application):
     prepare(application.test_client())
     with connection(application) as db:
@@ -92,6 +101,7 @@ def test_acceptance_calculation_missing_and_dates(application):
         assert difference(Decimal(0), Decimal(2)) is None
 
 
+# Повторно создаёт приложение с той же базой и проверяет сохранность данных и открытие страниц.
 def test_persistence_and_all_pages(application):
     client = application.test_client()
     prepare(client)
@@ -115,6 +125,7 @@ def test_persistence_and_all_pages(application):
         assert cheapest(calculate(db, 1, "2026-02-01"))["total"] == Decimal("286.00")
 
 
+# Проверяет разные неверные количества: сервер отклоняет ввод, прежнее значение сохраняется.
 @pytest.mark.parametrize(
     "value", ["0", "-1", "NaN", "Infinity", "abc", "1000001", "0.0001"]
 )
@@ -134,6 +145,7 @@ def test_invalid_quantity_keeps_records(application, value):
         )
 
 
+# Проверяет обновление цены без дубля, неверные поля и отказ запросу без CSRF-токена.
 def test_price_upsert_validation_and_csrf(application):
     client = application.test_client()
     prepare(client)
@@ -165,6 +177,7 @@ def test_price_upsert_validation_and_csrf(application):
         assert db.execute("SELECT count(*) FROM prices").fetchone()[0] == 5
 
 
+# Проверяет, что повторная загрузка примеров не создаёт копий и сохраняет неполный магазин.
 def test_demo_is_idempotent_and_non_destructive(application):
     runner = application.test_cli_runner()
     assert runner.invoke(args=["seed-demo"]).exit_code == 0
@@ -177,6 +190,7 @@ def test_demo_is_idempotent_and_non_destructive(application):
         assert [row["complete"] for row in rows] == [True, True, False]
 
 
+# Убеждается, что загрузка примеров не перезаписывает уже введённые рабочие записи.
 def test_demo_refuses_existing_work(application):
     post(application.test_client(), "/baskets", {"action": "create", "name": "Рабочая"})
     assert application.test_cli_runner().invoke(args=["seed-demo"]).exit_code == 1
@@ -185,6 +199,7 @@ def test_demo_refuses_existing_work(application):
         assert db.execute("SELECT count(*) FROM products").fetchone()[0] == 0
 
 
+# Проверяет пустые экраны, экранирование пользовательского HTML и удаление корзины.
 def test_empty_states_escape_and_remove(application):
     client = application.test_client()
     for route in ["/", "/baskets", "/prices", "/dynamics"]:
@@ -202,6 +217,7 @@ def test_empty_states_escape_and_remove(application):
         assert db.execute("SELECT count(*) FROM baskets").fetchone()[0] == 0
 
 
+# Проверяет точность дробного количества: округление выполняется после суммирования.
 def test_fractional_money_summed_before_rounding(application):
     client = application.test_client()
     prepare(client)

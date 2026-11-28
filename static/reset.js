@@ -1,6 +1,11 @@
+/*
+ * Окно полной очистки данных: предупреждение, отмена и трёхсекундная задержка.
+ * Браузер показывает отсчёт, но подпись и допустимость удаления проверяет app.py.
+ */
 "use strict";
 
 (() => {
+  // Очистка доступна на странице переноса; на других страницах скрипту нечего открывать.
   const dialog = document.getElementById("reset-dialog");
   if (!dialog) return;
   const openButton = document.getElementById("reset-open");
@@ -14,6 +19,7 @@
   let requestId = 0;
   let deadline = Infinity;
 
+  // Отменяет запрос, сбрасывает таймер и запрещает удаление при следующем открытии окна.
   function resetState() {
     clearInterval(interval);
     controller?.abort();
@@ -24,6 +30,7 @@
     deleteButton.textContent = "Удалить (3)";
   }
 
+  // Открывает предупреждение и получает подписанное подтверждение с сервера.
   async function openDialog() {
     resetState();
     const currentRequest = requestId;
@@ -32,6 +39,7 @@
     cancelButton.focus();
     controller = new AbortController();
     try {
+      // Подготовка подтверждения тоже защищена CSRF-токеном текущей формы.
       const body = new FormData();
       body.set("csrf", form.elements.csrf.value);
       const response = await fetch(form.dataset.prepareUrl, {
@@ -47,7 +55,10 @@
       }
       if (currentRequest !== requestId || !dialog.open) return;
       confirmation.value = data.confirmation;
+      // Отсчёт начинается после ответа сервера; performance.now не зависит от перевода часов ПК.
       deadline = performance.now() + data.wait_seconds * 1000;
+      // Пересчитывает оставшиеся секунды и снимает disabled только после окончания ожидания.
+      // Само окончание таймера не отправляет форму удаления.
       function tick() {
         const remaining = Math.max(
           0,
@@ -71,9 +82,11 @@
     }
   }
 
+  // Кнопка открытия запускает подготовку, «Отмена» закрывает окно и сбрасывает состояние.
   openButton.addEventListener("click", openDialog);
   cancelButton.addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", resetState);
+  // Не отправляем форму до готовности; после отправки блокируем повторное нажатие.
   form.addEventListener("submit", (event) => {
     if (
       deleteButton.disabled ||

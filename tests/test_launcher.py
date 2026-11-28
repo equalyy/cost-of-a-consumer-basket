@@ -1,3 +1,7 @@
+# Проверки launcher.py: повторный запуск, подготовка библиотек и выбор порта.
+# Локальные серверы и временные базы позволяют проверять запуск без рабочей БД.
+# Открытие настоящего окна браузера заменяется контролируемой функцией.
+
 import json
 from pathlib import Path
 import socket
@@ -12,6 +16,7 @@ from app import create_app
 import launcher
 
 
+# Проверяет повторное открытие только сервера с нужной базой и текущей версией файлов.
 def test_reuses_only_the_matching_application(tmp_path, monkeypatch):
     database = str(tmp_path / "launch.sqlite3")
     application = create_app(
@@ -40,6 +45,7 @@ def test_reuses_only_the_matching_application(tmp_path, monkeypatch):
         server.server_close()
 
 
+# Проверяет, что pip запускается при первом обращении и изменении зависимостей, а не каждый раз.
 def test_dependency_setup_is_repeated_only_when_requirements_change(
     tmp_path, monkeypatch
 ):
@@ -65,6 +71,7 @@ def test_dependency_setup_is_repeated_only_when_requirements_change(
     assert len(installs) == 2
 
 
+# Проверяет, что браузер открывается после готовности сервера и создания базы.
 def test_launcher_starts_server_before_opening_browser(tmp_path, monkeypatch):
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
@@ -80,6 +87,7 @@ def test_launcher_starts_server_before_opening_browser(tmp_path, monkeypatch):
     original_popen = subprocess.Popen
     processes = []
 
+    # Запускает настоящий временный сервер с подавленным выводом и запоминает процесс.
     def start_server(command, **options):
         process = original_popen(
             command,
@@ -93,6 +101,7 @@ def test_launcher_starts_server_before_opening_browser(tmp_path, monkeypatch):
     monkeypatch.setattr(launcher.subprocess, "Popen", start_server)
     opened = []
 
+    # Заменяет браузер: проверяет готовность локального сервера и завершает тестовый процесс.
     def open_browser(value):
         with urlopen(value + "/health", timeout=2) as response:
             assert json.load(response)["instance"] == launcher.expected_instance()
@@ -109,6 +118,7 @@ def test_launcher_starts_server_before_opening_browser(tmp_path, monkeypatch):
     assert Path(database).is_file()
 
 
+# Проверяет обход занятого порта и повторное использование уже запущенной копии на новом порте.
 def test_busy_port_uses_another_address_and_reuses_it(tmp_path, monkeypatch):
     foreign_db = str(tmp_path / "other.sqlite3")
     foreign_app = create_app(
@@ -129,6 +139,7 @@ def test_busy_port_uses_another_address_and_reuses_it(tmp_path, monkeypatch):
     original_popen = subprocess.Popen
     processes = []
 
+    # Запускает настоящий временный сервер с подавленным выводом и запоминает процесс.
     def start_server(command, **options):
         process = original_popen(
             command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **options
@@ -139,6 +150,7 @@ def test_busy_port_uses_another_address_and_reuses_it(tmp_path, monkeypatch):
     monkeypatch.setattr(launcher.subprocess, "Popen", start_server)
     opened = []
 
+    # Заменяет браузер: проверяет готовность локального сервера и завершает тестовый процесс.
     def open_browser(value):
         opened.append(value)
         assert value != base_url

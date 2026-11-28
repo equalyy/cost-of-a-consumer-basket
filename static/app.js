@@ -1,5 +1,10 @@
+/*
+ * Общие действия браузера и графики Chart.js. Суммы приходят готовыми из app.py.
+ * JSON берётся из блока chart-data; CSS-переменные задают цвета текущей темы.
+ */
 "use strict";
 
+// Подтверждение удаления отдельных записей: текст предупреждения берётся из data-confirm формы.
 document.addEventListener("submit", (event) => {
   const form = event.target;
   if (
@@ -10,6 +15,7 @@ document.addEventListener("submit", (event) => {
   }
 });
 
+// На страницах без графиков блок отсутствует, и построение диаграмм пропускается.
 const chartData = document.getElementById("chart-data");
 if (chartData && window.Chart) {
   const data = JSON.parse(chartData.textContent);
@@ -20,6 +26,7 @@ if (chartData && window.Chart) {
   Chart.defaults.font.family =
     "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
   Chart.defaults.font.size = 12;
+  // Читает цвета из theme.css: график использует ту же тему, что карточки и формы.
   function palette() {
     const styles = getComputedStyle(document.documentElement);
     const color = (name) => styles.getPropertyValue(name).trim();
@@ -36,6 +43,7 @@ if (chartData && window.Chart) {
     };
   }
   Chart.defaults.color = palette().label;
+  // Общие параметры диаграмм: масштабирование, оси, сетка и подсказки с рублями.
   const commonOptions = {
     animation: false,
     responsive: true,
@@ -71,6 +79,7 @@ if (chartData && window.Chart) {
       },
     },
   };
+  // Столбцы сравнивают магазины; неполная корзина и победитель получают разные цвета.
   const bar = document.getElementById("comparison-chart");
   if (bar) {
     new Chart(bar, {
@@ -113,6 +122,7 @@ if (chartData && window.Chart) {
       plugins: [
         {
           id: "valueLabels",
+          // Плагин дописывает суммы над столбцами после отрисовки самой диаграммы.
           afterDatasetsDraw(chart) {
             const { ctx } = chart;
             ctx.save();
@@ -134,6 +144,7 @@ if (chartData && window.Chart) {
       ],
     });
   }
+  // Линии показывают историю; штрихи и маркеры дополняют цвет, а null оставляет пропуск.
   const line = document.getElementById("dynamics-chart");
   if (line) {
     const colors = palette().lines;
@@ -191,6 +202,7 @@ if (chartData && window.Chart) {
       },
     });
   }
+  // При переключении темы обновляет оси, подсказки и серии уже созданных графиков.
   function applyChartTheme() {
     const colors = palette();
     Chart.defaults.color = colors.label;
@@ -221,5 +233,6 @@ if (chartData && window.Chart) {
     });
   }
   applyChartTheme();
+  // Событие отправляет theme.js после выбора светлой или тёмной темы.
   window.addEventListener("themechange", applyChartTheme);
 }

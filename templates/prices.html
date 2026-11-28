@@ -1,4 +1,7 @@
-{% extends 'base.html' %}
+{#
+Справочники продуктов и магазинов и история цен. Все действия принимает prices() в app.py.
+Скрытое поле action определяет действие, а CSRF-токен защищает POST-формы.
+#}{% extends 'base.html' %}
 {% block title %}Магазины и цены{% endblock %}
 {% block content %}
     <div class="page-heading">
@@ -16,7 +19,8 @@
                 <h2>Внести цену</h2>
                 <span class="stat-icon lavender">{{ icon("plus") }}</span>
             </div>
-            <form method="post" class="stack-form">
+            {# Ввод цены связывает существующие продукт и магазин с датой и ценой за базовую единицу.
+            #}<form method="post" class="stack-form">
                 {{ token() }}
                 <input type="hidden" name="action" value="price">
                 <div class="form-row">
@@ -78,7 +82,8 @@
             <section class="panel">
                 <form method="post" class="stack-form">
                     {{ token() }}
-                    <input type="hidden" name="action" value="store">
+                    {# Создание магазина: запись в справочник stores.
+                    #}<input type="hidden" name="action" value="store">
                     <h3>Новый магазин</h3>
                     <label>
                         Название <span class="required">*</span>
@@ -98,7 +103,8 @@
             <section class="panel">
                 <form method="post" class="stack-form">
                     {{ token() }}
-                    <input type="hidden" name="action" value="product">
+                    {# Создание продукта: название и закреплённая единица кг, л или шт.
+                    #}<input type="hidden" name="action" value="product">
                     <h3>Новый продукт</h3>
                     <div class="form-row">
                         <label>
@@ -142,7 +148,8 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for product in products %}
+                    {# Видимый справочник показывает все продукты, даже если у них ещё нет цен.
+                    #}{% for product in products %}
                         <tr>
                             <td>
                                 <strong>{{ product.name }}</strong>
@@ -164,7 +171,8 @@
                 <h2>История цен</h2>
                 <p>Записей с выбранными фильтрами — {{ records|length }}</p>
             </div>
-            <form method="get" class="inline-filters">
+            {# Фильтры ограничивают отображение истории цен; исходные записи не изменяются.
+            #}<form method="get" class="inline-filters">
                 <select name="store" aria-label="Фильтр по магазину">
                     <option value="">Все магазины</option>
                     {% for s in stores %}
@@ -194,7 +202,8 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for r in records %}
+                    {# Строки истории содержат дату, магазин, продукт и отдельную форму удаления цены.
+                    #}{% for r in records %}
                         <tr>
                             <td class="muted">{{ r.date|day }}</td>
                             <td>

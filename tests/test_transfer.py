@@ -1,3 +1,6 @@
+# Проверки CSV, XLSX и JSON: перенос, валидация, конфликты и безопасность таблиц.
+# Файлы создаются в памяти и импортируются во временные базы, включая новую копию.
+
 import copy
 import io
 import json
@@ -17,6 +20,7 @@ from data_transfer import (
 )
 
 
+# Фикстура pytest: создаёт тестовое Flask-приложение с временной базой и отдельным секретом.
 @pytest.fixture
 def application(tmp_path):
     return create_app(
@@ -28,6 +32,7 @@ def application(tmp_path):
     )
 
 
+# Отправляет файл в раздел импорта с выбранным режимом и CSRF-токеном.
 def upload(client, content, extension, mode="keep"):
     client.get("/transfer")
     with client.session_transaction() as session:
@@ -43,12 +48,14 @@ def upload(client, content, extension, mode="keep"):
     )
 
 
+# Открывает временную базу теста для непосредственной проверки её записей.
 def database(application):
     db = sqlite3.connect(application.config["DATABASE"])
     db.row_factory = sqlite3.Row
     return db
 
 
+# Экспортирует формат и импортирует его в другую временную базу, проверяя записи и расчёты.
 @pytest.mark.parametrize("extension", ["csv", "xlsx", "json"])
 def test_export_import_between_computers(application, tmp_path, extension):
     source = application.test_client()
@@ -86,6 +93,7 @@ def test_export_import_between_computers(application, tmp_path, extension):
         assert calculate(db, 1, "2026-01-01")[0]["total"] == Decimal("260.00")
 
 
+# Проверяет скачивание шаблонов и экспорт пустой базы во всех поддерживаемых форматах.
 @pytest.mark.parametrize("extension", ["csv", "xlsx", "json"])
 def test_templates_and_empty_exports(application, extension):
     client = application.test_client()
@@ -101,6 +109,7 @@ def test_templates_and_empty_exports(application, extension):
     assert upload(client, template.data, extension).status_code == 302
 
 
+# Проверяет сопоставление разных ID, повторный импорт и режимы keep/update.
 def test_id_remapping_conflicts_and_modes(application):
     client = application.test_client()
     data = sample_data()
@@ -130,6 +139,7 @@ def test_id_remapping_conflicts_and_modes(application):
         assert calculate(db, 1, "2026-01-01")[0]["total"] == Decimal("370.00")
 
 
+# Проверяет разные ошибки файла: частичная загрузка не должна менять прежнюю базу.
 @pytest.mark.parametrize(
     "change",
     [
@@ -170,6 +180,7 @@ def test_invalid_records_rollback_everything(application, change):
         assert db.execute("SELECT count(*) FROM products").fetchone()[0] == 0
 
 
+# Проверяет, что сообщение импорта указывает строку CSV или лист и строку XLSX.
 @pytest.mark.parametrize("extension", ["csv", "xlsx"])
 def test_errors_include_sheet_or_csv_row(application, extension):
     data = sample_data()
@@ -182,6 +193,7 @@ def test_errors_include_sheet_or_csv_row(application, extension):
     assert ("строка 9" if extension == "csv" else "Лист prices, строка 3") in text
 
 
+# Проверяет безопасный перенос названий, похожих на формулы, без потери исходного текста.
 @pytest.mark.parametrize("extension", ["csv", "xlsx", "json"])
 def test_untrusted_spreadsheet_text_roundtrip(application, extension):
     data = sample_data()
@@ -203,6 +215,7 @@ def test_untrusted_spreadsheet_text_roundtrip(application, extension):
         ]
 
 
+# Проверяет отказ формулам Excel и чтение обычных дат из книги XLSX.
 def test_excel_formulas_rejected_and_excel_dates_supported(application):
     payload = encode_file(sample_data(), "xlsx")
     workbook = load_workbook(io.BytesIO(payload))
@@ -221,6 +234,7 @@ def test_excel_formulas_rejected_and_excel_dates_supported(application):
     )
 
 
+# Проверяет понятный отказ повреждённым файлам разных форматов.
 @pytest.mark.parametrize(
     "extension,payload",
     [
@@ -235,6 +249,7 @@ def test_malformed_files(application, extension, payload):
     assert upload(application.test_client(), payload, extension).status_code == 422
 
 
+# Проверяет предел размера, защиту формы, пустой файл и неподдерживаемое расширение.
 def test_upload_limit_csrf_and_empty_file(application):
     client = application.test_client()
     assert client.post("/transfer", data={}).status_code == 400
@@ -249,6 +264,7 @@ def test_upload_limit_csrf_and_empty_file(application):
     )
 
 
+# Проверяет создание продукта с выбранной единицей и повторное использование существующего.
 def test_product_creation_default_unit_and_repeat(application):
     client = application.test_client()
     client.get("/prices")
@@ -267,6 +283,7 @@ def test_product_creation_default_unit_and_repeat(application):
         assert db.execute("SELECT count(*) FROM products").fetchone()[0] == 2
 
 
+# Проверяет, что произвольная ошибка ограничения не выдаётся за повторное название.
 def test_other_constraint_is_not_reported_as_duplicate(application):
     with database(application) as db:
         db.execute(
@@ -288,6 +305,7 @@ def test_other_constraint_is_not_reported_as_duplicate(application):
         assert db.execute("SELECT count(*) FROM products").fetchone()[0] == 0
 
 
+# Проверяет перенос существующих названий, различающихся регистром букв.
 def test_existing_case_distinct_names_remain_portable(application):
     data = sample_data()
     data["products"][0]["name"] = "Картофель"
@@ -301,6 +319,7 @@ def test_existing_case_distinct_names_remain_portable(application):
     assert [row["name"] for row in decoded["products"]] == ["Картофель", "картофель"]
 
 
+# Проверяет совместимость обновлённого приложения с прежней рабочей базой.
 def test_existing_database_stays_usable_after_upgrade(application):
     client = application.test_client()
     client.get("/prices")
@@ -333,6 +352,7 @@ def test_existing_database_stays_usable_after_upgrade(application):
     )
 
 
+# Проверяет согласованность примеров CSV/XLSX/JSON и ожидаемые результаты для графиков.
 @pytest.mark.parametrize("extension", ["json", "csv", "xlsx"])
 def test_graph_demo_files_ready_to_import(application, extension):
     from app import ROOT, cheapest

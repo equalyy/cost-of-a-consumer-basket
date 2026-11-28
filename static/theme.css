@@ -1,4 +1,11 @@
-/* Neon accents in both themes. Theme colors also feed Chart.js through CSS variables. */
+/*
+ * Цвета тем и дополнительные компоненты поверх static/style.css.
+ * data-theme=light выбирает серо-голубую палитру, data-theme=dark — фиолетовую.
+ * Переменные --chart-* читает app.js; цвета графиков меняются вместе с темой.
+ * Здесь также оформлены окно очистки и таблица сравнения трёх магазинов.
+ */
+/* Неоновые акценты обеих тем. Chart.js получает цвета через CSS-переменные. */
+/* Начальные голубые акценты и палитра графиков; имена переменных общие для обеих тем. */
 :root {
   color-scheme: light;
   --purple: #007da8;
@@ -27,6 +34,7 @@ body {
 .brand-symbol {
   box-shadow: 0 0 22px #00bdff38;
 }
+/* Неоновые акценты светлой темы: кнопки и главная карточка сравнения. */
 .btn-primary {
   color: #073c52;
   background: linear-gradient(110deg, #75edff, #18c9f1);
@@ -40,6 +48,7 @@ body {
   background: linear-gradient(115deg, #76edff, #25c7f3);
   box-shadow: 0 6px 25px #00b9f238;
 }
+/* Расположение переключателя темы и его иконок в верхней панели. */
 .topbar-actions {
   display: flex;
   align-items: center;
@@ -66,6 +75,7 @@ body {
 .theme-moon {
   display: none;
 }
+/* Мягкий фон, поверхности и текст светлой темы; яркий голубой акцент задан отдельно. */
 [data-theme="light"] {
   --bg: #c4d3df;
   --surface: #dbe6ee;
@@ -74,6 +84,7 @@ body {
   --border: #acc3d3;
   --ink: #203e50;
 }
+/* Светлая тема: логотип, активная навигация, кнопки и отметки выгодных значений. */
 [data-theme="light"] .brand-symbol {
   background: linear-gradient(130deg, #008cce, #06c8ee);
 }
@@ -118,6 +129,7 @@ body {
 [data-theme="light"] .best-column {
   background: #cfe1ec;
 }
+/* Светлая тема: читаемый фон заголовков, итогов и выделенного столбца таблиц. */
 [data-theme="light"] th {
   background: #cbdde9;
   color: #526c7f;
@@ -130,11 +142,13 @@ body {
   background: #bdddea;
   color: #007da8;
 }
+/* Подсветка текущего поля при вводе с клавиатуры. */
 [data-theme="light"] input:focus,
 [data-theme="light"] select:focus {
   outline-color: #00baf22b;
   border-color: #32c3ed;
 }
+/* Спокойные серо-голубые поверхности: фон страницы, боковая панель, карточки и поля. */
 [data-theme="light"] body {
   background-image: radial-gradient(
     ellipse at 92% 0%,
@@ -182,6 +196,7 @@ body {
 [data-theme="light"] .info-note {
   border-top-color: #c4d6e2;
 }
+/* Второстепенные подписи получают достаточный контраст на приглушённом фоне. */
 [data-theme="light"] .stat-label,
 [data-theme="light"] .filters label span,
 [data-theme="light"] .currency,
@@ -228,6 +243,7 @@ body {
 .pale-bg {
   background: var(--chart-missing);
 }
+/* Основные переменные тёмной темы, включая фоны, неоновый фиолетовый и палитру графиков. */
 html[data-theme="dark"] {
   color-scheme: dark;
   --purple: #bc84ff;
@@ -252,6 +268,7 @@ html[data-theme="dark"] {
   --chart-line-4: #db9dff;
   --chart-line-5: #6fe5ff;
 }
+/* Тёмная тема: фон, панели и главная карточка. */
 [data-theme="dark"] body {
   background-image: radial-gradient(
     ellipse at 95% 0%,
@@ -283,6 +300,7 @@ html[data-theme="dark"] {
 [data-theme="dark"] .brand-dot {
   text-shadow: 0 0 12px #b16cff;
 }
+/* Тёмная тема: обычные и активные пункты меню, подписи и профиль. */
 [data-theme="dark"] .nav-link {
   color: #aa9ab9;
 }
@@ -303,6 +321,7 @@ html[data-theme="dark"] {
   background: #21152e;
   color: #caa0ff;
 }
+/* Тёмная тема: кнопки с фиолетовым свечением и переключатель темы. */
 [data-theme="dark"] .btn-primary {
   color: white;
   background: linear-gradient(110deg, #8b31ed, #b244ee);
@@ -335,6 +354,7 @@ html[data-theme="dark"] {
 [data-theme="dark"] .theme-moon {
   display: inline-block;
 }
+/* Тёмная тема: поля ввода, списки и состояния фокуса. */
 [data-theme="dark"] input,
 [data-theme="dark"] select {
   background: #110c19;
@@ -354,6 +374,7 @@ html[data-theme="dark"] {
   border-color: #bb7aff;
   outline-color: #a94cff35;
 }
+/* Тёмная тема: победитель рейтинга, метки и оформление таблиц. */
 [data-theme="dark"] .store-row.winner {
   background: #271736;
   border-color: #6f3c974f;
@@ -412,6 +433,7 @@ html[data-theme="dark"] {
   background: #2c183e;
   color: #c99bff;
 }
+/* Тёмная тема: уведомления, ошибки ввода и предупреждения о неполных данных. */
 [data-theme="dark"] .flash {
   background: #122d25;
   color: #7de2be;
@@ -439,6 +461,7 @@ html[data-theme="dark"] {
 [data-theme="dark"] .info-note {
   border-top-color: #30223c;
 }
+/* Тёмная тема: оттенки вспомогательного текста и крупных сумм. */
 [data-theme="dark"] .stat-label,
 [data-theme="dark"] .panel-heading p,
 [data-theme="dark"] .page-heading p,
@@ -478,7 +501,8 @@ html[data-theme="dark"] {
   }
 }
 
-/* The destructive confirmation uses the active theme and an explicit delay. */
+/* Подтверждение очистки использует активную тему и явное ожидание перед удалением. */
+/* Блок полной очистки, предупреждающая кнопка и модальное окно. */
 .reset-section {
   border-color: #ff466a55;
 }
@@ -508,6 +532,7 @@ html[data-theme="dark"] {
     0 22px 90px #0006,
     0 0 35px #ff386019;
 }
+/* Затемнение страницы за открытым предупреждением об удалении. */
 .reset-dialog::backdrop {
   background: #080410aa;
   backdrop-filter: blur(6px);
@@ -555,6 +580,7 @@ html[data-theme="dark"] {
   min-width: 125px;
   min-height: 42px;
 }
+/* Удаление разрешено: яркая красная кнопка; состояние меняет reset.js после ожидания. */
 .reset-delete:not(:disabled) {
   background: linear-gradient(110deg, #ff284e, #ff346d);
   color: #fff;
@@ -567,6 +593,7 @@ html[data-theme="dark"] {
   background: #ff174d;
   box-shadow: 0 0 30px #ff245d99;
 }
+/* Первые три секунды кнопка удаления серая и недоступна. */
 .reset-delete:disabled {
   background: #d9dce2;
   color: #68717e;
@@ -597,13 +624,15 @@ html[data-theme="dark"] {
   }
 }
 
-/* Optional store receipts next to the basket composition. */
+/* Дополнительные столбцы магазинов рядом с составом корзины. */
+/* Корзины: список слева и состав с тремя магазинами справа; min-width защищает сетку. */
 .basket-layout {
   grid-template-columns: 220px minmax(0, 1fr);
 }
 .basket-layout > .panel {
   min-width: 0;
 }
+/* Поля даты и запасная кнопка загрузки цен при недоступности автоматического обновления. */
 .receipt-controls {
   display: flex;
   gap: 16px;
@@ -634,9 +663,11 @@ html[data-theme="dark"] {
 .receipt-errors p {
   margin: 4px 0;
 }
+/* При работающем JavaScript отдельная кнопка скрыта: изменения подгружаются автоматически. */
 .basket-receipt[data-live="true"] .receipt-apply {
   display: none;
 }
+/* Колонки чека: продукт, количество, три магазина и действия над позицией. */
 .receipt-table {
   min-width: 750px;
 }
@@ -665,6 +696,7 @@ html[data-theme="dark"] {
   max-width: 190px;
   width: 100%;
 }
+/* В ячейке показаны количество × цена, единица измерения и итог позиции. */
 .receipt-cell {
   vertical-align: middle;
 }
@@ -683,6 +715,7 @@ html[data-theme="dark"] {
   font-size: 13px;
   margin-top: 5px;
 }
+/* Выделение минимальной известной цены по строке среди выбранных магазинов. */
 .receipt-minimum {
   background: var(--accent-soft);
   box-shadow: inset 2px 0 0 var(--purple);
@@ -697,6 +730,7 @@ html[data-theme="dark"] {
   white-space: normal;
   max-width: 165px;
 }
+/* Общий минимум покупки в разных магазинах; это отдельный итог под магазинными столбцами. */
 .receipt-mixed {
   padding: 20px 24px;
   display: flex;
@@ -723,12 +757,14 @@ html[data-theme="dark"] {
   font-weight: 800;
   white-space: nowrap;
 }
+/* Во время загрузки и при ошибке приглушаем старые суммы, чтобы не принять их за свежие. */
 .basket-receipt[aria-busy="true"] [data-quote-value] {
   opacity: 0.3;
 }
 .basket-receipt[data-state="error"] [data-quote-value] {
   visibility: hidden;
 }
+/* Явная подпись неполной суммы на странице динамики. */
 .partial-total {
   display: block;
   font-size: 9px;
@@ -736,6 +772,7 @@ html[data-theme="dark"] {
   margin-top: 5px;
 }
 
+/* Адаптация чека: на более узком экране список корзин располагается над составом. */
 @media (max-width: 1050px) {
   .basket-layout {
     grid-template-columns: 190px minmax(0, 1fr);
@@ -762,6 +799,7 @@ html[data-theme="dark"] {
   }
 }
 
+/* Длинные названия корзин и заголовки не должны раздвигать адаптивную сетку. */
 .basket-layout .basket-choice {
   overflow-wrap: anywhere;
 }

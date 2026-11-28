@@ -1,4 +1,7 @@
-{% extends 'base.html' %}
+{#
+Главная страница сравнения стоимости. Контекст готовит comparison() в app.py.
+Шаблон показывает готовые расчёты; формулы стоимости здесь не выполняются.
+#}{% extends 'base.html' %}
 {% block content %}
     <div class="page-heading">
         <div>
@@ -11,7 +14,8 @@
         <a class="btn btn-primary"
            href="{{ url_for('baskets',basket=basket.id if basket else none) }}">{{ icon("basket") }} Изменить корзину</a>
     </div>
-    {% if not basket %}
+    {# Пустое состояние предлагает сначала создать корзину.
+    #}{% if not basket %}
         <div class="empty panel">
             {{ icon("basket") }}
             <h2>Начните со своей корзины</h2>
@@ -20,7 +24,8 @@
         </div>
     {% else %}
         {{ filters(baskets,basket,start,end) }}
-        <section class="stats-grid" aria-label="Итоги сравнения">
+        {# Карточки: минимальная полная сумма, экономия между полными вариантами и изменение минимума.
+        #}<section class="stats-grid" aria-label="Итоги сравнения">
             <article class="stat-card best-card">
                 <div class="stat-label">
                     <span>Самая выгодная корзина</span><span class="stat-icon">{{ icon("basket") }}</span>
@@ -65,7 +70,8 @@
                 <div class="stat-bottom muted">{{ start|day }} — {{ end|day }} · минимум по магазинам</div>
             </article>
         </section>
-        <div class="analysis-grid">
+        {# Слева диаграмма, справа рейтинг; неполные магазины подписаны и не становятся победителем.
+        #}<div class="analysis-grid">
             <section class="panel comparison-chart">
                 <div class="panel-heading">
                     <div>
@@ -120,7 +126,8 @@
                 </div>
             </section>
         </div>
-        <section class="panel detail-panel">
+        {# Подробная таблица раскрывает стоимость каждой позиции по магазинам.
+        #}<section class="panel detail-panel">
             <div class="panel-heading">
                 <div>
                     <h2>Что внутри корзины</h2>
@@ -185,6 +192,7 @@
                 {{ icon("clock") }} Для расчёта используется последняя цена не позднее {{ end|day }}. Все суммы в рублях.
             </div>
         </section>
-        <script id="chart-data" type="application/json">{{ chart|tojson }}</script>
+        {# JSON безопасно формирует фильтр tojson; static/app.js использует его для Chart.js.
+        #}<script id="chart-data" type="application/json">{{ chart|tojson }}</script>
     {% endif %}
 {% endblock %}

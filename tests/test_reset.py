@@ -1,3 +1,6 @@
+# Проверки полной очистки базы: ожидание, подтверждение, откат и повторный импорт.
+# Используются временные базы и управляемое время; рабочие данные не удаляются.
+
 import io
 import sqlite3
 
@@ -9,6 +12,7 @@ from app import ROOT, create_app
 TABLES = ("products", "stores", "baskets", "items", "prices", "metadata")
 
 
+# Фикстура pytest: создаёт тестовое Flask-приложение с временной базой и отдельным секретом.
 @pytest.fixture
 def application(tmp_path):
     application = create_app(
@@ -22,10 +26,12 @@ def application(tmp_path):
     return application
 
 
+# Открывает временную базу теста для непосредственной проверки её записей.
 def database(application):
     return sqlite3.connect(application.config["DATABASE"])
 
 
+# Возвращает число записей всех таблиц, чтобы сравнить состояние до и после действия.
 def counts(application):
     with database(application) as db:
         return {
@@ -34,12 +40,14 @@ def counts(application):
         }
 
 
+# Получает CSRF-токен тестовой сессии для корректного запроса от имени браузера.
 def csrf(client):
     client.get("/transfer")
     with client.session_transaction() as session:
         return session["csrf"]
 
 
+# Создаёт записи перед очисткой, чтобы проверить удаление и сохранность при отказе.
 def prepare(client):
     token = csrf(client)
     response = client.post("/data/reset/prepare", data={"csrf": token})
@@ -48,6 +56,7 @@ def prepare(client):
     return {"csrf": token, "confirmation": response.json["confirmation"]}
 
 
+# Проверяет серверную задержку: очистка раньше трёх секунд не допускается.
 def test_reset_wait_is_checked_on_server(application, monkeypatch):
     client = application.test_client()
     clock = [1000.0]
@@ -77,6 +86,7 @@ def test_reset_wait_is_checked_on_server(application, monkeypatch):
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
+# Проверяет сохранность базы при неверном, устаревшем или чужом подтверждении очистки.
 def test_invalid_expired_and_foreign_confirmations_keep_data(application, monkeypatch):
     clock = [1000.0]
     monkeypatch.setattr(app_module, "time", lambda: clock[0])
@@ -108,6 +118,7 @@ def test_invalid_expired_and_foreign_confirmations_keep_data(application, monkey
     assert counts(application) == original
 
 
+# Проверяет, что использованное подтверждение не может удалить заново добавленные записи.
 def test_old_confirmation_cannot_delete_new_data_after_reset(application, monkeypatch):
     clock = [1000.0]
     monkeypatch.setattr(app_module, "time", lambda: clock[0])
@@ -125,6 +136,7 @@ def test_old_confirmation_cannot_delete_new_data_after_reset(application, monkey
         assert db.execute("SELECT name FROM products").fetchone()[0] == "Новая запись"
 
 
+# Проверяет откат всех таблиц, если очистка прерывается ошибкой базы.
 def test_reset_failure_rolls_back_all_tables(application, monkeypatch):
     clock = [1000.0]
     monkeypatch.setattr(app_module, "time", lambda: clock[0])
@@ -141,6 +153,7 @@ def test_reset_failure_rolls_back_all_tables(application, monkeypatch):
     assert counts(application) == original
 
 
+# Проверяет повторный импорт после очистки, обычные названия без дублей и сохранение записей.
 @pytest.mark.parametrize("extension", ["json", "csv", "xlsx"])
 def test_reset_then_import_has_plain_unique_names_and_persists(
     application, monkeypatch, extension
@@ -190,6 +203,7 @@ def test_reset_then_import_has_plain_unique_names_and_persists(
         assert db.execute("SELECT count(*) FROM prices").fetchone()[0] == 145
 
 
+# Проверяет, что открытие предупреждения само по себе не удаляет бизнес-данные.
 def test_only_preparing_confirmation_does_not_delete_business_data(application):
     original = counts(application)
     prepare(application.test_client())

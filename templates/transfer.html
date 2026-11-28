@@ -1,4 +1,7 @@
-{% extends 'base.html' %}
+{#
+Экран переноса и очистки данных. Обработчики находятся в app.py, форматы — в data_transfer.py.
+Экспорт включает всю базу приложения независимо от фильтров других экранов.
+#}{% extends 'base.html' %}
 {% block title %}Перенос данных{% endblock %}
 {% block content %}
     <div class="page-heading">
@@ -10,7 +13,8 @@
             <p>Сохраните файл на компьютере или загрузите данные из CSV, Excel и JSON.</p>
         </div>
     </div>
-    <div class="transfer-summary">
+    {# Счётчики показывают текущее количество записей пяти бизнес-таблиц.
+    #}<div class="transfer-summary">
         {% for key,label in [('products','Продуктов'),('stores','Магазинов'),('baskets','Корзин'),('items','Позиций'),('prices','Цен')] %}
             <div>
                 <strong>{{ counts[key] }}</strong><span>{{ label }}</span>
@@ -21,7 +25,8 @@
         <section class="panel">
             <div class="panel-heading">
                 <div>
-                    <h2>Экспорт на компьютер</h2>
+                    {# Ссылки вызывают генерацию нового CSV, XLSX или JSON в памяти сервера.
+                    #}<h2>Экспорт на компьютер</h2>
                     <p>Полная копия продуктов, магазинов, корзин, состава и всех цен</p>
                 </div>
                 {{ icon("arrow") }}
@@ -49,7 +54,8 @@
                 </div>
                 {{ icon("plus") }}
             </div>
-            <form method="post" enctype="multipart/form-data" class="stack-form">
+            {# multipart/form-data передаёт файл; выбранный режим управляет обработкой совпадающих записей.
+            #}<form method="post" enctype="multipart/form-data" class="stack-form">
                 {{ token() }}
                 <label>
                     Файл данных <span class="required">*</span>
@@ -67,7 +73,8 @@
                 <p class="form-help">
                     Названия связываются с существующими справочниками, ID из файла пересчитываются автоматически. Новые записи добавляются. Корзины и цены, отсутствующие в файле, сохраняются. Импорт применяется целиком после проверки файла.
                 </p>
-                {% if errors %}
+                {# Ошибки импорта показываются списком, включая строку CSV или лист XLSX.
+                #}{% if errors %}
                     <div class="field-error" role="alert">
                         <strong>Импорт отменён. Данные сохранены.</strong>
                         <ul>
@@ -117,7 +124,8 @@
             </div>
         </div>
     </section>
-    <section class="panel detail-panel reset-section">
+    {# Опасная операция отделена от импорта и сначала открывает предупреждение.
+    #}<section class="panel detail-panel reset-section">
         <div class="panel-heading">
             <div>
                 <h2>Очистка приложения</h2>
@@ -129,7 +137,8 @@
             Будут удалены все продукты, магазины, корзины, их состав и история цен. Для переноса данных перед очисткой скачайте экспорт.
         </p>
     </section>
-    <dialog id="reset-dialog"
+    {# Модальное подтверждение: reset.js получает подпись и выдерживает трёхсекундную задержку.
+    #}<dialog id="reset-dialog"
             class="reset-dialog"
             aria-labelledby="reset-title"
             aria-describedby="reset-description">
@@ -143,7 +152,8 @@
            class="reset-status"
            role="status"
            aria-live="polite">Подготовка подтверждения…</p>
-        <form id="reset-form"
+        {# Финальная POST-форма передаёт CSRF и подписанное подтверждение; сервер проверит ожидание повторно.
+        #}<form id="reset-form"
               method="post"
               action="{{ url_for('reset_data') }}"
               data-prepare-url="{{ url_for('prepare_reset') }}">

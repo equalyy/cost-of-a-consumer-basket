@@ -1,3 +1,8 @@
+# Помощник локального запуска: подготавливает библиотеки и открывает браузер.
+# В Windows его вызывает SETUP_WINDOWS.ps1 после проверки или установки Python.
+# Ищет уже работающую копию по /health, иначе запускает app.py на свободном порте.
+# Окружение .venv хранит библиотеки; данные приложения остаются в папке instance.
+
 """Bootstrap the local environment and open the application in a browser."""
 
 import hashlib
@@ -12,6 +17,7 @@ from urllib.request import urlopen
 import venv
 import webbrowser
 
+# Пути определяются по расположению этого файла, поэтому запуск не зависит от открытой папки терминала.
 ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
 PORT = 5000
@@ -19,6 +25,8 @@ URL = f"http://{HOST}:{PORT}"
 PORT_FILE = ROOT / "instance" / "launcher-port"
 
 
+# Считает отпечаток серверных файлов, чтобы обнаружить запущенную старую версию.
+# Это служебный идентификатор исходников, а не версия пользовательских данных.
 def source_version():
     digest = hashlib.sha256()
     for name in ("app.py", "launcher.py", "data_transfer.py", "database_migrations.py"):
@@ -27,11 +35,13 @@ def source_version():
     return digest.hexdigest()
 
 
+# Получает ID копии из путей проекта и базы: соседние папки должны различаться.
 def instance_id(database_path):
     value = f"{ROOT}\0{Path(database_path).resolve()}"
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+# Определяет ожидаемый ID с учётом настройки BASKET_DATABASE.
 def expected_instance():
     database = os.environ.get(
         "BASKET_DATABASE", str(ROOT / "instance" / "basket.sqlite3")
@@ -39,6 +49,8 @@ def expected_instance():
     return instance_id(database)
 
 
+# Опрашивает /health и проверяет одновременно нужную копию и версию исходников.
+# Чужая программа на том же порте не считается уже запущенным приложением.
 def is_running(url=None):
     try:
         with urlopen((url or URL) + "/health", timeout=1) as response:
@@ -52,6 +64,7 @@ def is_running(url=None):
         return False
 
 
+# Возвращает основной адрес и последний сохранённый порт без повторений.
 def known_addresses():
     addresses = [URL]
     try:
@@ -63,6 +76,7 @@ def known_addresses():
     return list(dict.fromkeys(addresses))
 
 
+# Пробует порт 5000; если он занят, просит систему выделить свободный локальный порт.
 def free_port():
     with socket.socket() as probe:
         try:
@@ -72,6 +86,8 @@ def free_port():
         return probe.getsockname()[1]
 
 
+# Создаёт .venv при необходимости и устанавливает версии из requirements.txt.
+# Отпечаток зависимостей позволяет пропускать повторную установку неизменного набора.
 def prepare_environment():
     environment = ROOT / ".venv"
     python = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
@@ -82,6 +98,7 @@ def prepare_environment():
         venv.EnvBuilder(with_pip=True).create(environment)
     requirements = ROOT / "requirements.txt"
     fingerprint = hashlib.sha256(requirements.read_bytes()).hexdigest()
+    # Метка содержит SHA-256 requirements.txt; после неудачной установки новая метка не записывается.
     marker = environment / ".basket-requirements.sha256"
     if (
         not marker.is_file()
@@ -108,6 +125,8 @@ def prepare_environment():
     return python
 
 
+# Сначала ищет работающую копию, затем готовит окружение и запускает сервер.
+# Открывает браузер только после /health; при завершении останавливает дочерний процесс.
 def main():
     os.chdir(ROOT)
     for address in known_addresses():
@@ -127,6 +146,7 @@ def main():
         server = subprocess.Popen(
             [str(python), str(ROOT / "app.py")], cwd=ROOT, env=environment
         )
+        # Браузер откроется после готовности сервера; ожидание ограничено 30 секундами.
         deadline = time.monotonic() + 30
         while not is_running(address):
             if server.poll() is not None:
@@ -154,6 +174,7 @@ def main():
             "Проверьте установку Python и подключение к интернету. Инструкция есть в README.md."
         )
         return 1
+    # При остановке помощника завершаем и запущенный им сервер, чтобы не оставлять лишний процесс.
     finally:
         if server is not None and server.poll() is None:
             server.terminate()

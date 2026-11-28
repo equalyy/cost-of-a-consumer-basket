@@ -1,3 +1,9 @@
+# Главный сервер приложения: принимает запросы браузера и связывает все модули.
+# Маршруты ниже отвечают за корзины, цены, сравнение, графики и перенос данных.
+# Все денежные расчёты выполняются здесь через Decimal; SQLite хранит копейки.
+# HTML берётся из templates, оформление и действия браузера — из static.
+# Начните чтение с calculate(), затем create_app() и нужного обработчика адреса.
+
 import hmac
 import io
 import os
@@ -38,10 +44,13 @@ from data_transfer import (
     validate_data,
 )
 
+# Общие пути и точность отображения денег: CENT равен одной копейке.
 ROOT = Path(__file__).resolve().parent
 CENT = Decimal("0.01")
 
 
+# Форматирует сумму для интерфейса: два знака, запятая и разделитель тысяч.
+# Для неизвестной суммы возвращает прочерк; само значение в базе не изменяет.
 def money(value):
     if value is None:
         return "—"
@@ -50,6 +59,8 @@ def money(value):
     ).replace(".", ",")
 
 
+# Проверяет положительное число: принимает запятую или точку, отклоняет NaN и Infinity.
+# Количество допускает три знака после запятой, цена передаёт places=2.
 def positive_decimal(raw, label, places=3):
     try:
         value = Decimal(raw.replace(",", ".").strip())
@@ -62,6 +73,8 @@ def positive_decimal(raw, label, places=3):
     return value
 
 
+# Принимает только существующую дату в точном формате ГГГГ-ММ-ДД.
+# Возвращает исходную ISO-строку для хранения и сравнения в SQLite.
 def parse_date(raw):
     try:
         parsed = date.fromisoformat(raw)
@@ -72,6 +85,8 @@ def parse_date(raw):
         raise ValueError("Укажите дату в формате ГГГГ-ММ-ДД.")
 
 
+# Считает одну и ту же корзину для каждого магазина на выбранную дату.
+# Выбирает последнюю цену не позднее этой даты; отдельно возвращает сумму и пропуски.
 def calculate(db, basket_id, on_date):
     items = db.execute(
         "SELECT i.*, p.name, p.unit FROM items i JOIN products p ON p.id=i.product_id WHERE basket_id=? ORDER BY i.id",
@@ -81,6 +96,7 @@ def calculate(db, basket_id, on_date):
     for store in db.execute("SELECT * FROM stores ORDER BY id").fetchall():
         lines, total, missing = [], Decimal(0), []
         for item in items:
+            # История цен: берём ближайшую прошлую запись, а не цену только с точным совпадением даты.
             price = db.execute(
                 "SELECT * FROM prices WHERE store_id=? AND product_id=? AND date<=? ORDER BY date DESC LIMIT 1",
                 (store["id"], item["product_id"], on_date),
@@ -102,6 +118,7 @@ def calculate(db, basket_id, on_date):
                     price_date=price["date"] if price else None,
                 )
             )
+        # Округляется итог; complete требует непустую корзину и отсутствие пропусков.
         results.append(
             dict(
                 store,
@@ -115,17 +132,23 @@ def calculate(db, basket_id, on_date):
     return results
 
 
+# Выбирает минимальную сумму только среди полных непустых корзин.
+# Магазин с отсутствующей ценой не получает преимущество из-за неполного итога.
 def cheapest(results):
     complete = [row for row in results if row["complete"]]
     return min(complete, key=lambda row: row["total"]) if complete else None
 
 
+# Возвращает денежное и процентное изменение между двумя известными суммами.
+# При неизвестном значении или нулевой исходной сумме возвращает None.
 def difference(old, new):
     if old is None or new is None or old == 0:
         return None
     return {"amount": new - old, "percent": (new - old) / old * 100}
 
 
+# Создаёт Flask-приложение и регистрирует все обработчики, шаблоны и проверки.
+# test_config позволяет тестам подставлять временную базу и отдельный секрет сессии.
 def create_app(test_config=None):
     app = Flask(__name__)
     app.config.update(
@@ -140,6 +163,7 @@ def create_app(test_config=None):
         app.config.update(test_config)
     app.config["SOURCE_VERSION"] = source_version()
     Path(app.config["DATABASE"]).parent.mkdir(parents=True, exist_ok=True)
+    # Секрет берётся из окружения, а для локального запуска сохраняется в instance/session.key.
     if not app.config["SECRET_KEY"]:
         key_path = ROOT / "instance" / "session.key"
         key_path.parent.mkdir(exist_ok=True)
@@ -154,6 +178,7 @@ def create_app(test_config=None):
     reset_signer = URLSafeTimedSerializer(
         app.config["SECRET_KEY"], salt="clear-data-confirmation"
     )
+    # Фильтры Jinja форматируют данные в шаблонах: суммы, количества, даты и знак изменения.
     app.jinja_env.filters["money"] = money
     app.jinja_env.filters["cents"] = lambda value: money(Decimal(value) / 100)
     app.jinja_env.filters["qty"] = lambda value: format(
@@ -166,6 +191,8 @@ def create_app(test_config=None):
         value
     )
 
+    # Открывает одно соединение SQLite на контекст запроса и включает внешние ключи.
+    # g хранит соединение до завершения обработки, sqlite3.Row даёт доступ по имени поля.
     def db():
         if "db" not in g:
             g.db = sqlite3.connect(app.config["DATABASE"])
@@ -173,12 +200,14 @@ def create_app(test_config=None):
             g.db.execute("PRAGMA foreign_keys=ON")
         return g.db
 
+    # Закрывает соединение SQLite после завершения контекста Flask.
     @app.teardown_appcontext
     def close_db(exception):
         connection = g.pop("db", None)
         if connection is not None:
             connection.close()
 
+    # Создаём отсутствующую схему в UTF-8 и применяем только известные исправления старой базы.
     with app.app_context():
         db().executescript((ROOT / "schema.sql").read_text(encoding="utf-8"))
         db().commit()
@@ -189,6 +218,8 @@ def create_app(test_config=None):
             db(), app.config["DATABASE"]
         )
 
+    # Перед запросом создаёт CSRF-токен и сообщает о выполненных исправлениях базы.
+    # Для POST сверяет токен формы с сессией, чтобы отклонить постороннюю отправку.
     @app.before_request
     def csrf_protection():
         if "csrf" not in session:
@@ -215,10 +246,13 @@ def create_app(test_config=None):
                 description="Сессия формы истекла. Обновите страницу и повторите действие.",
             )
 
+    # Передаёт всем HTML-шаблонам CSRF-токен и название текущего раздела навигации.
     @app.context_processor
     def common():
         return {"csrf": session.get("csrf", ""), "nav": request.endpoint}
 
+    # Загружает корзины и выбирает ID из адреса страницы.
+    # Если подходящей корзины нет, используется первая существующая либо None.
     def basket_selection():
         baskets = db().execute("SELECT * FROM baskets ORDER BY id").fetchall()
         selected = request.args.get("basket", type=int)
@@ -227,6 +261,8 @@ def create_app(test_config=None):
         )
         return baskets, basket
 
+    # Читает корзину и две даты фильтра из URL; по умолчанию берёт границы истории цен.
+    # Проверяет порядок дат и при ошибке возвращается к последней доступной дате.
     def selection():
         baskets, basket = basket_selection()
         latest = (
@@ -248,6 +284,8 @@ def create_app(test_config=None):
             start = end = latest
         return baskets, basket, start, end
 
+    # Служебный адрес /health для launcher.py. Возвращает ID этой копии и версию исходников.
+    # Так помощник отличает нужный сервер от другой программы или старой версии.
     @app.get("/health")
     def health():
         return {
@@ -256,6 +294,8 @@ def create_app(test_config=None):
             "source_version": app.config["SOURCE_VERSION"],
         }
 
+    # Готовит главную страницу: суммы по магазинам, рейтинг, экономию и данные столбцов.
+    # Изменение карточки сравнивает минимальные полные суммы на двух датах.
     @app.get("/")
     def comparison():
         baskets, basket, start, end = selection()
@@ -288,6 +328,8 @@ def create_app(test_config=None):
             chart=chart,
         )
 
+    # Готовит чек корзины: до трёх разных магазинов, цены строк и итоги столбцов.
+    # Также складывает минимальные известные цены продуктов среди выбранных магазинов.
     def receipt_context(basket):
         with db():
             db().execute("BEGIN")
@@ -303,6 +345,7 @@ def create_app(test_config=None):
             except ValueError as error:
                 receipt_errors.append(str(error))
                 on_date = latest
+            # Три столбца могут быть пустыми; один и тот же магазин нельзя выбирать дважды.
             selected_ids, selected = [], set()
             for index in range(1, 4):
                 raw = request.args.get(f"shop{index}", "")
@@ -330,6 +373,7 @@ def create_app(test_config=None):
                 {"number": index + 1, "quote": quotes.get(store_id)}
                 for index, store_id in enumerate(selected_ids)
             ]
+            # Смешанная корзина: для каждой позиции ищем минимум среди выбранных магазинов.
             rows, mixed_total, mixed_missing = [], Decimal(0), []
             for index, item in enumerate(items):
                 cells = [
@@ -371,6 +415,8 @@ def create_app(test_config=None):
                 },
             }
 
+    # Возвращает только HTML-фрагмент чека для автоматического обновления через basket.js.
+    # Запрет кеширования нужен, чтобы после смены даты отображались актуальные расчёты.
     @app.get("/baskets/<int:basket_id>/receipt")
     def basket_receipt(basket_id):
         basket = (
@@ -384,6 +430,8 @@ def create_app(test_config=None):
         response.headers["Cache-Control"] = "no-store"
         return response
 
+    # Обрабатывает экран корзин: создание, удаление, изменение количества и удаление позиции.
+    # После сохранения сохраняет выбранные магазины и дату в адресе страницы.
     @app.route("/baskets", methods=["GET", "POST"])
     def baskets():
         errors = {}
@@ -448,14 +496,17 @@ def create_app(test_config=None):
             errors=errors,
         ), 422 if errors else 200
 
+    # Убирает пробелы по краям и проверяет длину названия от 1 до 80 символов.
     def checked_name(field, label):
         value = request.form.get(field, "").strip()
         if not value or len(value) > 80:
             raise ValueError(f"{label} — от 1 до 80 символов.")
         return value
 
+    # Проверяет, что выбранный ID действительно существует в разрешённом справочнике.
+    # Пользовательское значение передаётся параметром SQL, а не вставляется в текст запроса.
     def require_id(field, table):
-        # Table names are fixed internal constants, values always use SQL parameters.
+        # Имена таблиц заданы внутри программы; значения передаются отдельными SQL-параметрами.
         value = request.form.get(field, type=int)
         if (
             table not in ("products", "stores", "baskets")
@@ -466,6 +517,8 @@ def create_app(test_config=None):
             raise ValueError("Выберите существующую запись.")
         return value
 
+    # Обрабатывает справочники продуктов и магазинов, ввод и удаление цен.
+    # GET-фильтры ограничивают историю цен; POST проверяет значения и сохраняет изменения.
     @app.route("/prices", methods=["GET", "POST"])
     def prices():
         errors = {}
@@ -477,6 +530,7 @@ def create_app(test_config=None):
                         "INSERT INTO stores(name) VALUES (?)",
                         (checked_name("name", "Название магазина"),),
                     )
+                # Существующий продукт с той же единицей используется повторно; другая единица требует уточнения.
                 elif action == "product":
                     unit = request.form.get("unit")
                     if unit not in ("кг", "л", "шт."):
@@ -567,6 +621,7 @@ def create_app(test_config=None):
             errors=errors,
         ), 422 if errors else 200
 
+    # Показывает понятную ошибку импорта, если размер загрузки превышает 10 МБ.
     @app.errorhandler(413)
     def file_too_large(error):
         return render_template(
@@ -575,12 +630,15 @@ def create_app(test_config=None):
             counts=transfer_counts(),
         ), 413
 
+    # Подсчитывает записи пяти бизнес-таблиц для страницы переноса данных.
     def transfer_counts():
         return {
             table: db().execute(f"SELECT count(*) FROM {table}").fetchone()[0]
             for table in ("products", "stores", "baskets", "items", "prices")
         }
 
+    # Принимает импортированный файл, проверяет формат и вызывает модуль data_transfer.
+    # При успехе показывает число добавлений и обновлений, при ошибке — причины отказа.
     @app.route("/transfer", methods=["GET", "POST"])
     def transfer():
         errors = []
@@ -620,6 +678,8 @@ def create_app(test_config=None):
             mode=request.form.get("mode", "keep"),
         ), 422 if errors else 200
 
+    # Подготавливает подписанное подтверждение очистки, связанное с сессией и поколением БД.
+    # Возвращает его браузеру, чтобы начать трёхсекундный отсчёт; данные не удаляет.
     @app.post("/data/reset/prepare")
     def prepare_reset():
         with db():
@@ -643,6 +703,8 @@ def create_app(test_config=None):
         response.headers["Cache-Control"] = "no-store"
         return response
 
+    # Проверяет подпись, сессию, срок, ожидание трёх секунд и однократность подтверждения.
+    # Затем удаляет строки всех таблиц одной транзакцией; при ошибке откатывает очистку.
     @app.post("/data/reset")
     def reset_data():
         try:
@@ -666,6 +728,7 @@ def create_app(test_config=None):
             flash(str(error), "error")
             return redirect(url_for("transfer"), code=303)
         try:
+            # Блокируем конкурентную запись на время проверки поколения и удаления связанных таблиц.
             db().execute("BEGIN IMMEDIATE")
             generation = (
                 db()
@@ -681,6 +744,7 @@ def create_app(test_config=None):
                     "error",
                 )
                 return redirect(url_for("transfer"), code=303)
+            # Сначала удаляются зависимые позиции и цены, затем справочники; это одна транзакция.
             for table in (
                 "items",
                 "prices",
@@ -706,6 +770,8 @@ def create_app(test_config=None):
         )
         return redirect(url_for("transfer"), code=303)
 
+    # Создаёт скачиваемый CSV, XLSX или JSON: всю базу, шаблон либо демонстрационный набор.
+    # Экспорт всей базы читается согласованным снимком, файл формируется в памяти.
     @app.get("/transfer/export/<file_format>")
     def download_data(file_format):
         if file_format not in MIME:
@@ -717,7 +783,7 @@ def create_app(test_config=None):
         elif is_template:
             data = sample_data()
         else:
-            # A read transaction keeps related tables in a single consistent snapshot.
+            # Транзакция чтения даёт согласованный снимок всех связанных таблиц.
             with db():
                 db().execute("BEGIN")
                 data = export_data(db())
@@ -739,6 +805,8 @@ def create_app(test_config=None):
         response.headers["Cache-Control"] = "no-store"
         return response
 
+    # Пересчитывает текущий состав корзины на границах периода и датах наблюдения цен.
+    # Передаёт графику полные и неполные суммы; проценты считает только для полных итогов.
     @app.get("/dynamics")
     def dynamics():
         baskets, basket, start, end = selection()
@@ -758,6 +826,7 @@ def create_app(test_config=None):
                     ]
                 )
             )
+            # Каждая дата пересчитывается по одному текущему составу: меняются цены, а не количества.
             snapshots = [calculate(db(), basket["id"], day) for day in dates]
             chart["labels"] = dates
             for index, store in enumerate(snapshots[-1]):
@@ -813,11 +882,15 @@ def create_app(test_config=None):
             chart=chart,
         )
 
+    # Команда Flask init-db сообщает о готовой схеме, созданной при запуске фабрики.
+    # Существующие строки таблиц эта команда не очищает.
     @app.cli.command("init-db")
     def init_db():
         """Create missing tables without deleting existing data."""
         click.echo("База данных готова.")
 
+    # Команда Flask seed-demo загружает минимальный вымышленный набор один раз.
+    # Повторный запуск не создаёт копий; при наличии рабочих данных загрузка отклоняется.
     @app.cli.command("seed-demo")
     def seed_demo():
         """Add fictional educational data once, without overwriting user records."""
@@ -835,6 +908,7 @@ def create_app(test_config=None):
             raise click.ClickException(
                 "База содержит рабочие данные. Для демонстрации задайте отдельный BASKET_DATABASE. Данные сохранены."
             )
+        # Отдельный минимальный набор на три даты для команды seed-demo; не подставляется в графики напрямую.
         products = [
             ("Картофель", "кг", "3", 55),
             ("Молоко", "л", "2", 95),
@@ -897,5 +971,6 @@ def create_app(test_config=None):
     return app
 
 
+# Прямой запуск файла поднимает сервер только на этом компьютере; порт может задать launcher.py.
 if __name__ == "__main__":
     create_app().run(host="127.0.0.1", port=int(os.environ.get("BASKET_PORT", "5000")))

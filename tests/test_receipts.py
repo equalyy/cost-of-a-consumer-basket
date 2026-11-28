@@ -1,3 +1,6 @@
+# Проверки сравнения трёх магазинов в корзине и графиков неполных данных.
+# Проверяются Decimal-суммы, выбор даты, пропуски и сохранение фильтров страницы.
+
 import io
 import json
 import re
@@ -9,6 +12,7 @@ import pytest
 from app import ROOT, calculate, cheapest, create_app
 
 
+# Фикстура pytest: создаёт тестовое Flask-приложение с временной базой и отдельным секретом.
 @pytest.fixture
 def application(tmp_path):
     return create_app(
@@ -20,12 +24,14 @@ def application(tmp_path):
     )
 
 
+# Получает CSRF-токен тестовой сессии для корректного запроса от имени браузера.
 def csrf(client):
     client.get("/baskets")
     with client.session_transaction() as session:
         return session["csrf"]
 
 
+# Импортирует демонстрационный набор для проверки графиков и трёх магазинных столбцов.
 def prepare(application):
     client = application.test_client()
     token = csrf(client)
@@ -45,6 +51,7 @@ def prepare(application):
     return client
 
 
+# Извлекает JSON из HTML-страницы, чтобы проверить числа, переданные графику.
 def chart_data(response):
     match = re.search(
         r'<script id="chart-data" type="application/json">(.*?)</script>',
@@ -54,10 +61,12 @@ def chart_data(response):
     return json.loads(match.group(1))
 
 
+# Запрашивает страницу и перехватывает контекст шаблона для проверки расчётов чека.
 def receipt_data(application, url):
     captured = []
     from flask import template_rendered
 
+    # Сохраняет контекст сигнала рендеринга Flask для последующих проверок теста.
     def record(sender, template, context, **extra):
         captured.append(context)
 
@@ -67,6 +76,7 @@ def receipt_data(application, url):
     return response, captured[-1]
 
 
+# Проверяет линию известной суммы «Дискаунтера» и его исключение из рейтинга полных корзин.
 def test_dynamics_shows_partial_discounter_and_keeps_rating_complete_only(application):
     client = prepare(application)
     response = client.get("/dynamics?basket=1&start=2026-07-01&date=2026-11-01")
@@ -83,6 +93,7 @@ def test_dynamics_shows_partial_discounter_and_keeps_rating_complete_only(applic
         assert cheapest(calculate(db, 1, "2026-11-01"))["name"] == "Лавка"
 
 
+# Проверяет пропуск графика без цен и неполную точку после появления известных позиций.
 def test_dynamics_missing_all_prices_is_gap_and_later_partial_point_is_shown(
     application,
 ):
@@ -98,6 +109,7 @@ def test_dynamics_missing_all_prices_is_gap_and_later_partial_point_is_shown(
     assert context["rows"][0]["delta"]["percent"] == Decimal("7")
 
 
+# Проверяет суммы трёх магазинов, расчёт количества × цены и смешанный минимум 1 652,90 ₽.
 def test_three_columns_and_mixed_minimum_use_decimal_prices(application):
     prepare(application)
     response, context = receipt_data(
@@ -123,6 +135,7 @@ def test_three_columns_and_mixed_minimum_use_decimal_prices(application):
     assert not context["slots"][2]["quote"]["complete"]
 
 
+# Проверяет пустые столбцы, запрет одинаковых магазинов и обработку ошибочной даты.
 def test_columns_optional_and_distinct_and_dates_validated(application):
     prepare(application)
     _, empty = receipt_data(application, "/baskets?basket=1")
@@ -144,6 +157,7 @@ def test_columns_optional_and_distinct_and_dates_validated(application):
     assert duplicate["receipt_date"] == "2026-11-01"
 
 
+# Проверяет дату раньше наблюдений и пересчёт после добавления новой цены.
 def test_dates_before_prices_and_new_history_are_used(application):
     client = prepare(application)
     _, before = receipt_data(application, "/baskets?basket=1&shop1=1&date=2026-06-01")
@@ -173,6 +187,7 @@ def test_dates_before_prices_and_new_history_are_used(application):
     assert new["slots"][0]["quote"]["total"] == Decimal("1852.45")
 
 
+# Проверяет сохранение выбранных магазинов и даты после изменения или удаления позиции.
 def test_edit_quantity_and_remove_keep_selected_stores_and_date(application):
     client = prepare(application)
     url = "/baskets?basket=1&shop1=1&shop2=2&shop3=3&date=2026-11-01"
@@ -203,6 +218,7 @@ def test_edit_quantity_and_remove_keep_selected_stores_and_date(application):
     assert removed["slots"][0]["quote"]["total"] == Decimal("1642.45")
 
 
+# Проверяет пустые состояния, отсутствие магазинов и отдельный адрес HTML-фрагмента.
 def test_empty_baskets_stores_and_partial_endpoint(application):
     client = application.test_client()
     assert client.get("/baskets").status_code == 200
@@ -219,6 +235,7 @@ def test_empty_baskets_stores_and_partial_endpoint(application):
     assert "<html" not in response.get_data(as_text=True)
 
 
+# Проверяет, что два неполных магазина вместе могут покрыть все продукты смешанной корзины.
 def test_mixed_minimum_combines_two_incomplete_stores(application):
     with sqlite3.connect(application.config["DATABASE"]) as db:
         db.execute(
@@ -243,6 +260,7 @@ def test_mixed_minimum_combines_two_incomplete_stores(application):
     assert context["mixed"]["total"] == Decimal("260.00")
 
 
+# Проверяет равные минимумы без удвоения позиции и отсутствие преждевременного округления.
 def test_equal_prices_are_counted_once_and_fractional_costs_are_not_rounded_early(
     application,
 ):

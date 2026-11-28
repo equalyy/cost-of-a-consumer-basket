@@ -1,4 +1,9 @@
-{% macro icon(name, cls='') -%}
+{#
+Общий каркас сайта: SVG-иконки, макросы форм, меню, темы и подключение ресурсов.
+Остальные страницы наследуют block content. Данные передаёт app.py.
+Комментарии Jinja удаляются сервером и не отображаются в браузере.
+#}{# Макрос icon выбирает SVG по имени; один набор иконок используется всеми страницами.
+#}{% macro icon(name, cls='') -%}
     <svg class="icon {{ cls }}"
          viewBox="0 0 24 24"
          fill="none"
@@ -40,13 +45,16 @@
         {% endif %}
     </svg>
 {%- endmacro %}
-{% macro error(key) %}
+{# Вывод ошибки конкретной формы; ключ совпадает с action обработчика в app.py.
+#}{% macro error(key) %}
     {% if errors.get(key) %}<p class="field-error" role="alert">{{ errors[key] }}</p>{% endif %}
 {% endmacro %}
-{% macro token() %}
+{# Скрытое поле CSRF добавляется в изменяющие формы для проверки сессии.
+#}{% macro token() %}
     <input type="hidden" name="csrf" value="{{ csrf }}">
 {% endmacro %}
-{% macro filters(baskets,basket,start,end) %}
+{# Общий GET-фильтр: корзина, исходная и конечная даты в адресе страницы.
+#}{% macro filters(baskets,basket,start,end) %}
     <form class="filters" method="get">
         <label class="basket-filter">
             <span>Корзина</span>
@@ -75,16 +83,19 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1">
-        <script src="{{ url_for('static',filename='theme.js') }}"></script>
+        {# Тема загружается до отображения страницы, чтобы сразу учесть сохранённый выбор.
+        #}<script src="{{ url_for('static',filename='theme.js') }}"></script>
         <title>
             {% block title %}Сравнение{% endblock %}
         · Корзина</title>
-        <link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
+        {# Сначала базовая геометрия style.css, затем переопределения тем theme.css.
+        #}<link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
         <link rel="stylesheet" href="{{ url_for('static',filename='theme.css') }}">
         <script defer src="{{ url_for('static',filename='vendor/chart.umd.js') }}"></script><script defer src="{{ url_for('static',filename='app.js') }}"></script>
     </head>
     <body>
-        <aside class="sidebar">
+        {# Общая навигация: подсветка зависит от текущего обработчика Flask.
+        #}<aside class="sidebar">
             <a class="brand" href="{{ url_for('comparison') }}"><span class="brand-symbol">{{ icon("basket") }}</span>корзина<span class="brand-dot">.</span></a>
             <div class="workspace-label">ЛИЧНОЕ ПРОСТРАНСТВО</div>
             <nav aria-label="Главная навигация">
@@ -115,7 +126,8 @@
             </div>
         </aside>
         <div class="main-shell">
-            <header class="topbar">
+            {# Верхняя панель со статусом и кнопкой theme-toggle, которой управляет theme.js.
+            #}<header class="topbar">
                 <div>
                     Моё пространство <span>/</span> <strong>{{ {'comparison':'Сравнение','baskets':'Мои корзины','prices':'Магазины и цены','dynamics':'Динамика','transfer':'Перенос данных'}.get(nav,'Корзина') }}</strong>
                 </div>
@@ -153,7 +165,8 @@
                         <div class="flash {{ category }}" role="status">{{ icon("info") }}{{ message }}</div>
                     {% endfor %}
                 {% endwith %}
-                {% block content %}{% endblock %}
+                {# Здесь появится содержимое конкретного дочернего шаблона.
+                #}{% block content %}{% endblock %}
                 <footer>
                     <span>Корзина · Анализ повседневных расходов</span><span>{{ icon("info") }} Учебный проект. Демонстрационные магазины и цены вымышлены.</span>
                 </footer>

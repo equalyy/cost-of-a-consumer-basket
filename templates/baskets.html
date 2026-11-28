@@ -1,4 +1,7 @@
-{% extends 'base.html' %}
+{#
+Управление корзинами: создание, выбор, удаление и изменение состава.
+HTML чека подключается из basket_receipt.html, живое обновление — из basket.js.
+#}{% extends 'base.html' %}
 {% block title %}Мои корзины{% endblock %}
 {% block content %}
     <div class="page-heading">
@@ -16,7 +19,8 @@
                 <h2>Ваши корзины</h2>
                 <span class="count-tag">{{ baskets|length }}</span>
             </div>
-            <div class="basket-list">
+            {# Список сохраняет фильтры даты и магазинов при переключении выбранной корзины.
+            #}<div class="basket-list">
                 {% for b in baskets %}
                     <a class="basket-choice {{ 'selected' if basket and b.id == basket.id }}"
                        href="{{ url_for('baskets',basket=b.id,**receipt_params) }}">{{ icon("basket") }}{{ b.name }}{{ icon("arrow") }}</a>
@@ -24,7 +28,8 @@
                     <p class="muted">Корзин пока нет.</p>
                 {% endfor %}
             </div>
-            <form method="post" class="stack-form">
+            {# Форма создания отправляет action=create; названия и ошибки проверяет сервер.
+            #}<form method="post" class="stack-form">
                 {{ token() }}
                 <input type="hidden" name="action" value="create">
                 <h3>Новая корзина</h3>
@@ -57,10 +62,12 @@
                 {% endif %}
             </div>
             {% if basket %}
-                {% include 'basket_receipt.html' %}
+                {# Подключаем таблицу с тремя магазинами и расчётом по минимальным ценам.
+                #}{% include 'basket_receipt.html' %}
                 <form method="post" class="stack-form">
                     {{ token() }}
-                    <input type="hidden" name="action" value="item">
+                    {# Обработчик item добавляет продукт или обновляет количество уже существующей позиции.
+                    #}<input type="hidden" name="action" value="item">
                     <input type="hidden" name="basket_id" value="{{ basket.id }}">
                     <h3>Добавить или изменить продукт</h3>
                     <div class="form-row">
@@ -103,5 +110,6 @@
             {% endif %}
         </section>
     </div>
-    <script defer src="{{ url_for('static',filename='basket.js') }}"></script>
+    {# Скрипт перехватывает смену фильтров чека; обычные формы состава отправляются серверу.
+    #}<script defer src="{{ url_for('static',filename='basket.js') }}"></script>
 {% endblock %}

@@ -1,4 +1,7 @@
-{% extends 'base.html' %}
+{#
+История стоимости текущего состава корзины. Контекст готовит dynamics() в app.py.
+График включает известные неполные суммы, а проценты требуют полноты на обе даты.
+#}{% extends 'base.html' %}
 {% block title %}Динамика{% endblock %}
 {% block content %}
     <div class="page-heading">
@@ -27,7 +30,8 @@
                 </div>
                 <span class="unit-tag">₽ / корзина</span>
             </div>
-            <div class="chart-container line-chart">
+            {# Canvas заполняет app.js данными JSON внизу шаблона.
+            #}<div class="chart-container line-chart">
                 <canvas id="dynamics-chart"
                         role="img"
                         aria-label="Линейный график стоимости корзины по датам"></canvas>
@@ -36,7 +40,8 @@
                 {{ icon("info") }} На всём периоде используются текущие состав и количества. При пропусках показана сумма известных позиций. Подсказка точки перечисляет отсутствующие цены.
             </div>
         </section>
-        <section class="panel detail-panel">
+        {# Таблица объясняет начальные и конечные суммы каждого магазина и допустимые изменения.
+        #}<section class="panel detail-panel">
             <div class="panel-heading">
                 <h2>Изменения по магазинам</h2>
             </div>
@@ -52,7 +57,8 @@
                         </tr>
                     </thead>
                     <tbody>
-                        {% for row in rows %}
+                        {# Пропуски подписываются отдельно; row.delta отсутствует при неполных сравниваемых суммах.
+                        #}{% for row in rows %}
                             <tr>
                                 <td>
                                     <strong>{{ row.name }}</strong>
@@ -90,6 +96,7 @@
                 {{ icon("clock") }} Изменения рассчитываются только при полной корзине на обе даты. Нулевая база исключает расчёт процентов.
             </div>
         </section>
-        <script id="chart-data" type="application/json">{{ chart|tojson }}</script>
+        {# Передаём подписи дат, суммы, полноту и отсутствующие продукты для подсказок графика.
+        #}<script id="chart-data" type="application/json">{{ chart|tojson }}</script>
     {% endif %}
 {% endblock %}

@@ -1,3 +1,9 @@
+# Перенос всей базы приложения через CSV, XLSX и JSON.
+# Порядок импорта: decode_file читает файл, validate_data проверяет записи,
+# merge_data сопоставляет ID с текущей базой и сохраняет всё одной транзакцией.
+# Для экспорта export_data собирает записи, а encode_file создаёт новый файл.
+# sample_data и demo_data подготавливают шаблон и примеры для проверки сайта.
+
 """Portable full-dataset files. Foreign IDs are remapped during transactional merge."""
 
 import csv
@@ -10,6 +16,7 @@ from zipfile import ZipFile
 
 from openpyxl import Workbook, load_workbook
 
+# Описание пяти разделов файла и обязательных полей. ID связывают записи между разделами.
 COLUMNS = {
     "products": ["id", "name", "unit"],
     "stores": ["id", "name"],
@@ -17,6 +24,7 @@ COLUMNS = {
     "items": ["id", "basket_id", "product_id", "quantity"],
     "prices": ["id", "store_id", "product_id", "date", "price"],
 }
+# Один CSV объединяет разные сущности; колонка entity указывает тип каждой строки.
 CSV_COLUMNS = [
     "entity",
     "id",
@@ -34,19 +42,25 @@ MIME = {
     "json": "application/json",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 }
+# Ограничение числа записей защищает импорт от слишком больших наборов.
 MAX_ROWS = 50000
 
 
+# Общая ошибка переноса, содержащая одно или несколько понятных сообщений.
 class TransferError(ValueError):
+    # Приводит переданное сообщение или список ошибок к единому списку errors.
     def __init__(self, errors):
         self.errors = errors if isinstance(errors, list) else [errors]
         super().__init__(" ".join(self.errors))
 
 
+# Создаёт структуру формата версии 1 с пятью пустыми коллекциями сущностей.
 def empty_data():
     return {"version": 1, **{table: [] for table in COLUMNS}}
 
 
+# Читает бизнес-таблицы из SQLite, сохраняя ID и связи.
+# В файле цена записывается в рублях строкой, а не внутренними копейками.
 def export_data(db):
     data = empty_data()
     for table in COLUMNS:
@@ -58,6 +72,8 @@ def export_data(db):
     return data
 
 
+# Экранирует текст, похожий на формулу Excel, префиксом-апострофом.
+# Это сохраняет названия как текст при открытии CSV в табличном редакторе.
 def spreadsheet_text(value):
     if isinstance(value, str) and (
         value.startswith("'")
@@ -68,12 +84,15 @@ def spreadsheet_text(value):
     return value
 
 
+# Обратно убирает только тот префикс, который добавляла spreadsheet_text.
 def restore_text(value):
     if value.startswith("'") and spreadsheet_text(value[1:]) == value:
         return value[1:]
     return value
 
 
+# Преобразует единый набор данных в байты JSON, CSV или книги XLSX.
+# CSV получает UTF-8 с BOM; в XLSX сущности распределяются по отдельным листам.
 def encode_file(data, file_format):
     if file_format == "json":
         return json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
@@ -90,6 +109,7 @@ def encode_file(data, file_format):
                     }
                 )
         return stream.getvalue().encode("utf-8-sig")
+    # XLSX создаётся как книга с пятью листами; текстовые ячейки не становятся формулами.
     if file_format == "xlsx":
         workbook = Workbook()
         workbook.remove(workbook.active)
@@ -112,6 +132,8 @@ def encode_file(data, file_format):
     raise TransferError("Выберите CSV, XLSX или JSON.")
 
 
+# Читает байты загруженного файла и приводит их к общей структуре.
+# Проверяет заголовки и лимиты; для ошибок CSV/XLSX сохраняет номер строки или листа.
 def decode_file(content, file_format):
     data = empty_data()
     if file_format == "json":
@@ -160,6 +182,7 @@ def decode_file(content, file_format):
         return data
     if file_format == "xlsx":
         try:
+            # XLSX — ZIP-архив: ограничиваем размер распаковки ещё до чтения листов.
             with ZipFile(io.BytesIO(content)) as archive:
                 if (
                     len(archive.infolist()) > 1000
@@ -219,7 +242,7 @@ def decode_file(content, file_format):
         except TransferError:
             raise
         except Exception as error:
-            # Parser errors may come from XML backends with different exception types.
+            # XML-парсеры могут возвращать разные исключения; пользователю показывается общая ошибка XLSX.
             raise TransferError(
                 "XLSX повреждён или имеет неподдерживаемую структуру. Используйте шаблон."
             ) from error
@@ -227,6 +250,8 @@ def decode_file(content, file_format):
     raise TransferError("Поддерживаются только файлы .csv, .xlsx и .json.")
 
 
+# Проверяет поля, числа, даты, уникальность и связи до записи в базу.
+# Собирает до 50 сообщений; нормализует ID, количества и цену в копейках.
 def validate_data(data, positive_decimal, parse_date):
     if (
         not isinstance(data, dict)
@@ -311,6 +336,7 @@ def validate_data(data, positive_decimal, parse_date):
                 errors.append(f"{location} — {error}")
                 if len(errors) >= 50:
                     raise TransferError(errors)
+    # После проверки самих записей проверяем, что все ссылки существуют внутри файла.
     for table, links in [
         ("items", {"basket_id": "baskets", "product_id": "products"}),
         ("prices", {"store_id": "stores", "product_id": "products"}),
@@ -326,13 +352,17 @@ def validate_data(data, positive_decimal, parse_date):
     return result
 
 
+# Объединяет проверенный файл с базой, сопоставляя входные ID по названиям справочников.
+# Режим keep сохраняет совпадения, update обновляет количества и цены; сбой откатывает всё.
 def merge_data(db, data, mode):
     if mode not in ("keep", "update"):
         raise TransferError("Выберите способ обработки совпадающих записей.")
     counts = {"added": 0, "updated": 0, "skipped": 0}
     mapping = {}
     try:
+        # Одна транзакция охватывает справочники, позиции и цены: частичный импорт недопустим.
         db.execute("BEGIN IMMEDIATE")
+        # Сначала сопоставляем справочники по названиям и строим карту входной ID → ID текущей базы.
         for table in ("products", "stores", "baskets"):
             mapping[table] = {}
             existing = {
@@ -358,6 +388,7 @@ def merge_data(db, data, mode):
                     mapping[table][row["id"]] = cursor.lastrowid
                     existing[row["name"]] = dict(row, id=cursor.lastrowid)
                     counts["added"] += 1
+        # Сохраняем позиции и цены, уже подставляя локальные ID из карты сопоставления.
         for table in ("items", "prices"):
             for row in data[table]:
                 if table == "items":
@@ -385,6 +416,7 @@ def merge_data(db, data, mode):
                         list(fields.values()),
                     )
                     counts["added"] += 1
+                # Совпадение изменяется только в режиме update и только при отличающемся значении.
                 elif mode == "update" and any(
                     str(match[key]) != str(value) for key, value in values.items()
                 ):
@@ -403,6 +435,7 @@ def merge_data(db, data, mode):
     return counts
 
 
+# Создаёт небольшой согласованный шаблон файла, который можно заполнить своими данными.
 def sample_data():
     return {
         "version": 1,
@@ -435,6 +468,8 @@ def sample_data():
     }
 
 
+# Создаёт набор для графиков: 10 продуктов, 3 магазина, 5 дат и пропуск молока.
+# Все цены вымышлены; этот набор используется в examples и проверках интерфейса.
 def demo_data():
     """Fictional learning dataset with changing winners and an incomplete store."""
     products = [

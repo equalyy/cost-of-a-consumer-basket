@@ -1,8 +1,12 @@
-{% from 'base.html' import icon, token with context %}
+{#
+Повторно используемый HTML-фрагмент чека: три магазина, строки и итоговые суммы.
+Его выводят /baskets и отдельный маршрут /baskets/<id>/receipt для basket.js.
+#}{% from 'base.html' import icon, token with context %}
 <div class="basket-receipt"
      id="basket-receipt"
      data-receipt-url="{{ url_for('basket_receipt',basket_id=basket.id) }}">
-    <form method="get"
+    {# Дата и магазины меняют только просмотр, поэтому используется GET без записи в базу.
+    #}<form method="get"
           action="{{ url_for('baskets') }}"
           id="receipt-filter-form"
           class="receipt-controls">
@@ -28,7 +32,8 @@
                 <tr>
                     <th>Продукт</th>
                     <th>Количество</th>
-                    {% for slot in slots %}
+                    {# Каждый slot задаёт один из трёх независимых столбцов; магазин разрешено не выбирать.
+                    #}{% for slot in slots %}
                         <th class="receipt-store-heading">
                             <label>
                                 <span>Магазин {{ slot.number }}</span>
@@ -49,7 +54,8 @@
                 </tr>
             </thead>
             <tbody>
-                {% for row in receipt_rows %}
+                {# Данные строки уже рассчитаны через Decimal в receipt_context() сервера.
+                #}{% for row in receipt_rows %}
                     <tr data-product-id="{{ row.item.product_id }}">
                         <td class="receipt-product">
                             <strong>{{ row.item.name }}</strong>
@@ -58,7 +64,8 @@
                         {% for cell in row.cells %}
                             <td class="receipt-cell {{ 'receipt-minimum' if cell and cell.price is not none and cell.price == row.minimum }}"
                                 data-quote-value>
-                                {% if cell and cell.price is not none %}
+                                {# Различаем известную цену, пропуск цены и невыбранный столбец.
+                                #}{% if cell and cell.price is not none %}
                                     <span class="receipt-equation">{{ row.item.quantity|qty }} × {{ cell.price|money }} ₽</span>
                                     <small class="receipt-unit-price" title="Цена от {{ cell.price_date|day }}">Цена за 1 {{ row.item.unit }}</small>
                                     <strong class="receipt-line-total">{{ cell.cost|money }} ₽</strong>
@@ -85,7 +92,8 @@
                     </tr>
                 {% endfor %}
             </tbody>
-            <tfoot>
+            {# Суммы магазинов сопровождаются статусом полноты; неизвестная цена не считается нулевой.
+            #}<tfoot>
                 <tr>
                     <td colspan="2">Стоимость корзины</td>
                     {% for slot in slots %}
@@ -113,7 +121,8 @@
             </tfoot>
         </table>
     </div>
-    {% if has_selected_stores and items %}
+    {# Смешанный минимум суммирует самые дешёвые известные позиции среди выбранных магазинов.
+    #}{% if has_selected_stores and items %}
         <div class="receipt-mixed" data-quote-value>
             <div>
                 <strong>{{ 'Корзина по минимальным ценам' if mixed.complete else 'Минимальная сумма известных позиций' }}</strong>

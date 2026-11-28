@@ -1,11 +1,18 @@
+/*
+ * Живое сравнение трёх магазинов на странице «Мои корзины».
+ * После смены даты или магазина запрашивает HTML-фрагмент у Flask.
+ * Цены и суммы считает сервер; здесь обновляются только элементы страницы.
+ */
 "use strict";
 
 (() => {
+  // Скрипт подключён к странице корзин; без блока чека выполнять обновление нечего.
   let receipt = document.getElementById("basket-receipt");
   if (!receipt) return;
   let controller;
   let requestId = 0;
 
+  // Включает автоматический режим и блокирует повторный выбор одного магазина в разных столбцах.
   function prepareControls() {
     receipt.dataset.live = "true";
     const selects = [...receipt.querySelectorAll("select[name^=shop]")];
@@ -20,6 +27,7 @@
     });
   }
 
+  // Сохраняет дату и магазины в URL и ссылках других корзин без перезагрузки страницы.
   function updateLinks(params) {
     const filter = receipt.querySelector("#receipt-filter-form");
     const address = new URL(filter.action);
@@ -34,9 +42,11 @@
     });
   }
 
+  // Получает новые серверные расчёты и заменяет только HTML чека, сохраняя прокрутку и фокус.
   async function refreshReceipt() {
     const form = receipt.querySelector("#receipt-filter-form");
     const status = receipt.querySelector(".receipt-status");
+    // Отменяем прежний запрос: быстрый выбор магазина не должен вернуть устаревшие цены.
     controller?.abort();
     const currentRequest = ++requestId;
     if (!form.checkValidity()) {
@@ -65,8 +75,10 @@
       );
       const updated = fragment.getElementById("basket-receipt");
       if (!updated) throw new Error("Invalid receipt response");
+      // Дополнительная защита от запоздалого ответа, даже если отмена запроса уже не помогла.
       if (currentRequest !== requestId) return;
       const scrollLeft = receipt.querySelector(".table-scroll").scrollLeft;
+      // Подменяется только чек; остальные формы страницы и сама корзина остаются доступны.
       receipt.replaceWith(updated);
       receipt = updated;
       receipt.querySelector(".table-scroll").scrollLeft = scrollLeft;
@@ -83,6 +95,7 @@
       }
     } catch (error) {
       if (error.name === "AbortError" || currentRequest !== requestId) return;
+      // При ошибке снова показывается кнопка обычной загрузки «Показать цены».
       receipt.dataset.live = "false";
       receipt.dataset.state = "error";
       receipt.querySelector(".receipt-status").textContent =
@@ -92,6 +105,7 @@
     }
   }
 
+  // Делегирование событий продолжает работать после замены HTML-фрагмента чека.
   document.addEventListener("change", (event) => {
     if (
       receipt.contains(event.target) &&
@@ -100,6 +114,7 @@
       refreshReceipt();
     }
   });
+  // В живом режиме перехватываем форму фильтра; при ошибке сохраняется обычная отправка.
   document.addEventListener("submit", (event) => {
     if (
       event.target.id === "receipt-filter-form" &&

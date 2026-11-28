@@ -1,3 +1,8 @@
+# Совместимость с базами из прежних версий приложения.
+# Исправляет известное повреждение единиц измерения в старых базах Windows
+# и обновляет названия ранних демонстрационных записей, сохраняя их ID и связи.
+# Вызывается из create_app() в app.py; перед исправлениями создаёт копию базы.
+
 """Repair the known pre-UTF-8 Windows CHECK constraint without changing IDs."""
 
 import re
@@ -5,6 +10,7 @@ import sqlite3
 from pathlib import Path
 from uuid import uuid4
 
+# Допустимые единицы и точные варианты их прежнего ошибочного декодирования.
 UNITS = ("кг", "л", "шт.")
 WINDOWS_UNITS = tuple(unit.encode("utf-8").decode("cp1251") for unit in UNITS)
 WINDOWS_VARIANTS = [
@@ -13,6 +19,8 @@ WINDOWS_VARIANTS = [
 ]
 
 
+# Читает CHECK-ограничение products из схемы SQLite и узнаёт известное повреждение.
+# Исправляются только конкретные варианты ошибки UTF-8/CP1251/CP1252.
 def needs_unit_repair(db):
     row = db.execute(
         "SELECT sql FROM sqlite_master WHERE type='table' AND name='products'"
@@ -26,6 +34,8 @@ def needs_unit_repair(db):
     return any(set(allowed) == set(variant) for variant in WINDOWS_VARIANTS)
 
 
+# Создаёт резервную копию и заменяет повреждённую таблицу с сохранением записей и ID.
+# Восстанавливает индексы и триггеры, проверяет внешние связи и откатывает ошибку.
 def repair_windows_units(db, database_path):
     if not needs_unit_repair(db):
         return None
@@ -34,8 +44,8 @@ def repair_windows_units(db, database_path):
     )
     with sqlite3.connect(backup_path) as backup:
         db.backup(backup)
-    # Foreign-key enforcement can only change outside a transaction. References
-    # keep pointing to products while its replacement is built and swapped.
+    # Проверка внешних ключей переключается только вне транзакции.
+    # Во время замены таблицы ссылки продолжают указывать на products.
     db.execute("PRAGMA foreign_keys=OFF")
     try:
         db.execute("BEGIN IMMEDIATE")
@@ -78,6 +88,7 @@ def repair_windows_units(db, database_path):
     return backup_path
 
 
+# Меняются только перечисленные старые имена примеров; произвольные пользовательские имена не трогаются.
 LEGACY_DEMO_NAMES = {
     "products": {
         "Учебный картофель": "Картофель",
@@ -104,6 +115,8 @@ LEGACY_DEMO_NAMES = {
 }
 
 
+# Переименовывает известные старые примеры без изменения их идентификаторов.
+# При занятом новом имени использует свободное имя с номером, сохраняя обе записи.
 def normalize_legacy_demo_names(db, database_path):
     pending = []
     for table, replacements in LEGACY_DEMO_NAMES.items():

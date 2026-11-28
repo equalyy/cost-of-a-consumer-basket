@@ -1,14 +1,20 @@
-﻿# Run with Windows PowerShell 5.1 or PowerShell 7. Installers are always mocked.
+﻿# Проверки SETUP_WINDOWS.ps1: настоящий Python используется для определения версии.
+# Сеть, установщики и запуск приложения подменены, поэтому тест ничего не устанавливает.
+# Для тестирования функций скрипт подключается через точку без запуска основной процедуры.
+
+# Проверки запускаются в Windows PowerShell 5.1 или PowerShell 7; установщики всегда имитируются.
 param([Parameter(Mandatory = $true)][string]$PythonExecutable)
 
 $setup = Join-Path $PSScriptRoot '../SETUP_WINDOWS.ps1'
 . $setup
 $script:Assertions = 0
+# Проверяет условие и увеличивает счётчик; нарушение останавливает тест с объяснением.
 function Assert-Basket {
     param([bool]$Condition, [string]$Message)
     if (-not $Condition) { throw "FAILED: $Message" }
     $script:Assertions++
 }
+# Проверяет, что ошибочная ситуация действительно завершилась исключением.
 function Assert-BasketThrows {
     param([scriptblock]$Action, [string]$Message)
     $didThrow = $false
@@ -28,6 +34,7 @@ try {
     Assert-Basket ($null -eq (Get-BasketPythonInfo (Join-Path $fixture 'missing.exe'))) 'a missing executable is rejected'
     $venvInfo = Get-BasketPythonInfo $PythonExecutable -RequireVenv
     Assert-Basket ($null -ne $venvInfo -and $venvInfo.pip -and $venvInfo.venv) 'the real test virtual environment is usable'
+    # Подставляет отсутствующий и настоящий пути для проверки поиска без реестра Windows.
     function Get-BasketPythonCandidates { return @((Join-Path $fixture 'absent.exe'), $PythonExecutable, $PythonExecutable) }
     $script:BasketProjectRoot = Join-Path $fixture 'new-project'
     Assert-Basket ($null -ne (Find-BasketPython)) 'a working interpreter is found after an unusable candidate'
@@ -36,7 +43,7 @@ try {
     Assert-Basket ((Get-BasketReleaseVersion $index) -eq '3.14.10') 'stable patch versions sort numerically and exclude previews and other minors'
     Assert-BasketThrows { Get-BasketReleaseVersion '<a href="3.14.1rc1/">preview</a>' } 'no stable release is an error'
 
-    # A copied, unusable environment is backed up; real data remains byte-identical.
+    # Неработающее перенесённое окружение резервируется; файл базы должен остаться побайтно прежним.
     $script:BasketProjectRoot = Join-Path $fixture 'Корзина с пробелами'
     New-Item -ItemType Directory -Path (Join-Path $script:BasketProjectRoot '.venv') -Force | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $script:BasketProjectRoot 'instance') -Force | Out-Null
@@ -50,13 +57,13 @@ try {
     Assert-Basket (-not (Test-Path -LiteralPath (Join-Path $script:BasketProjectRoot '.venv'))) 'the launcher can create a fresh environment'
     Assert-Basket (([Convert]::ToBase64String([IO.File]::ReadAllBytes($database))) -eq 'AQIDBA==') 'the database is untouched'
 
-    # Exercise native invocation with a harmless Python fixture in a Unicode path.
+    # Проверяем настоящий запуск безопасного Python-файла по пути с пробелами и кириллицей.
     $fakeLauncher = Join-Path $script:BasketProjectRoot 'launcher.py'
     Set-Content -LiteralPath $fakeLauncher -Encoding UTF8 -Value 'from pathlib import Path; Path(__file__).with_suffix(".ran").write_text("ran"); raise SystemExit(7)'
     Assert-Basket ((Start-BasketApplication $info) -eq 7) 'native Python exit status is preserved'
     Assert-Basket (Test-Path -LiteralPath (Join-Path $script:BasketProjectRoot 'launcher.ran')) 'a script path with spaces and Cyrillic runs correctly'
 
-    # Direct-download branch: only mocked official-index/download/signature/process calls.
+    # Ветка прямой загрузки: индекс, скачивание, подпись и установочный процесс подменяются.
     $env:LOCALAPPDATA = Join-Path $fixture 'Профиль пользователя'
     $env:PROCESSOR_ARCHITEW6432 = ''
     $script:MockSignature = 'valid'
@@ -65,6 +72,7 @@ try {
     $script:DownloadUris = @()
     $script:InstallerStarts = @()
     $script:DownloadedFile = ''
+    # Имитирует официальный индекс и загрузку: сеть не используется, установщик не настоящий.
     function Invoke-WebRequest {
         param($Uri, $OutFile, [switch]$UseBasicParsing, $TimeoutSec)
         $script:DownloadUris += [string]$Uri
@@ -73,12 +81,14 @@ try {
         [IO.File]::WriteAllText($OutFile, 'mock-installer-never-executed')
         if ($script:MockDownloadFailure) { throw 'simulated connection failure' }
     }
+    # Имитирует правильную подпись, неправильную подпись или другого издателя.
     function Get-AuthenticodeSignature {
         param($LiteralPath)
         $publisher = if ($script:MockSignature -eq 'other') { 'CN=Other Publisher' } else { 'CN=Python Software Foundation, O=Python Software Foundation' }
         $status = if ($script:MockSignature -eq 'invalid') { 'NotSigned' } else { 'Valid' }
         return [pscustomobject]@{ Status = $status; SignerCertificate = [pscustomobject]@{ Subject = $publisher } }
     }
+    # Запоминает параметры установки и возвращает управляемый результат без запуска установщика.
     function Start-Process {
         param($FilePath, $ArgumentList, [switch]$Wait, [switch]$PassThru)
         $script:InstallerStarts += [pscustomobject]@{ Path = $FilePath; Arguments = $ArgumentList }
@@ -110,17 +120,19 @@ try {
     $script:MockInstallerExit = 1602
     Assert-BasketThrows { Install-BasketPythonDirect } 'cancelled direct installation remains cancelled'
 
-    # WinGet delegation and errors. The fake command is a local PS fixture, not WinGet.
+    # Проверяем WinGet и ошибки через локальную имитацию команды без настоящей установки.
     $fakeWinget = Join-Path $fixture 'fake-winget.ps1'
     Set-Content -LiteralPath $fakeWinget -Value '$global:BasketTestWingetArguments = @($args); $global:LASTEXITCODE = $global:BasketTestWingetExit'
     $global:BasketTestWingetExit = 0
     $script:HasWinget = $true
     $script:DirectFallbacks = 0
+    # Имитирует наличие или отсутствие WinGet для выбора нужной ветки подготовки.
     function Get-Command {
         param($Name, $CommandType, $ErrorAction)
         if ($script:HasWinget) { return [pscustomobject]@{ Source = $fakeWinget } }
         return $null
     }
+    # Считает обращения к запасному загрузчику, не скачивая настоящий файл.
     function Install-BasketPythonDirect { $script:DirectFallbacks++ }
     Install-BasketPython
     Assert-Basket ($script:DirectFallbacks -eq 0) 'WinGet success does not invoke another installer'
@@ -134,19 +146,23 @@ try {
     Install-BasketPython
     Assert-Basket ($script:DirectFallbacks -eq 1) 'missing WinGet uses the official-download fallback'
 
-    # End-to-end orchestration, with external installation and server process stubbed.
+    # Проверяем общий порядок подготовки с имитацией установки и запуска сервера.
     $script:AvailablePython = $info
     $script:Installs = 0
     $script:Repairs = 0
     $script:Starts = 0
     $script:FailInstall = $false
+    # Подставляет состояние до и после установки для проверки основного сценария.
     function Find-BasketPython { return $script:AvailablePython }
+    # Имитирует успешную установку или отказ, позволяя проверить продолжение и остановку.
     function Install-BasketPython {
         $script:Installs++
         if ($script:FailInstall) { throw 'simulated installation failure' }
         $script:AvailablePython = $info
     }
+    # Считает вызовы подготовки окружения в проверках основного сценария.
     function Repair-BasketEnvironment { $script:Repairs++ }
+    # Имитирует открытие сайта: проверяется порядок вызовов, настоящий сервер не создаётся.
     function Start-BasketApplication { param($PythonInfo) $script:Starts++; return 0 }
     Assert-Basket ((Invoke-BasketSetup) -eq 0) 'existing Python starts the application'
     Assert-Basket ($script:Installs -eq 0 -and $script:Starts -eq 1 -and $script:Repairs -eq 1) 'healthy installation does not download Python'

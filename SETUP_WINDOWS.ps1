@@ -1,4 +1,8 @@
-﻿# Windows PowerShell 5.1 compatible. Saved as UTF-8 with BOM.
+﻿# Подготовка Windows без ручного ввода команд: поиск или установка Python и запуск сайта.
+# Вызывается START_WINDOWS.bat, а с -InstallOnly — файлом INSTALL_PYTHON.bat.
+# Ниже сначала определены вспомогательные функции, в конце вызывается основной сценарий.
+
+# Совместим с Windows PowerShell 5.1. Сохранён в UTF-8 с BOM для русского текста.
 [CmdletBinding()]
 param([switch]$InstallOnly)
 
@@ -8,12 +12,14 @@ $script:BasketProjectRoot = $PSScriptRoot
 $env:PYTHONUTF8 = '1'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 
+# Запускает найденный Python и проверяет стабильную версию 3.12–3.14 и стандартные модули.
+# Для существующей .venv дополнительно требует окружение с pip.
 function Get-BasketPythonInfo {
     param([string]$FilePath, [switch]$RequireVenv)
     if (-not $FilePath -or -not (Test-Path -LiteralPath $FilePath -PathType Leaf)) {
         return $null
     }
-    # Single quotes inside Python code survive Windows PowerShell's native argv.
+    # Одинарные кавычки внутри Python-кода сохраняются при передаче аргументов в Windows PowerShell.
     $probe = @'
 import ensurepip, importlib.util, json, sqlite3, ssl, sys, venv
 ok = sys.implementation.name == 'cpython' and (3, 12) <= sys.version_info[:2] < (3, 15) and sys.version_info.releaselevel == 'final'
@@ -31,8 +37,10 @@ print(json.dumps({'path': sys.executable, 'version': '.'.join(map(str, sys.versi
     catch { return $null }
 }
 
+# Собирает пути Python из реестра, стандартных папок, PATH и списка Python Launcher.
+# Ярлык Microsoft Store не открывается как интерпретатор.
 function Get-BasketPythonCandidates {
-    # Inspect installations without opening a Microsoft Store Python alias.
+    # Ищем установленные интерпретаторы, не открывая магазин по ярлыку Python.
     foreach ($root in @(
         'HKCU:\Software\Python\PythonCore',
         'HKLM:\Software\Python\PythonCore',
@@ -65,7 +73,7 @@ function Get-BasketPythonCandidates {
     $py = Get-Command py.exe -CommandType Application -ErrorAction SilentlyContinue
     if ($py) {
         try {
-            # -0p lists installations, including versions hidden by PATH.
+            # Ключ -0p перечисляет установки, включая не попавшие в PATH.
             $listing = @(& $py.Source -0p 2>$null)
             foreach ($line in $listing) {
                 if ([string]$line -match '([A-Za-z]:\\[^\r\n]*\\python\.exe)\s*$') {
@@ -77,6 +85,7 @@ function Get-BasketPythonCandidates {
     }
 }
 
+# Сначала проверяет окружение проекта, затем остальные установки без повторения путей.
 function Find-BasketPython {
     $existing = Get-BasketPythonInfo (Join-Path $script:BasketProjectRoot '.venv/Scripts/python.exe') -RequireVenv
     if ($null -ne $existing) { return $existing }
@@ -90,6 +99,7 @@ function Find-BasketPython {
     return $null
 }
 
+# Из официального индекса выбирает максимальный номер стабильного выпуска 3.14.
 function Get-BasketReleaseVersion {
     param([string]$IndexHtml)
     $versions = @([regex]::Matches($IndexHtml, 'href="(3\.14\.\d+)/"') |
@@ -99,6 +109,8 @@ function Get-BasketReleaseVersion {
     return $versions[0].ToString()
 }
 
+# Если WinGet нет, скачивает официальный установщик нужной архитектуры.
+# Запускает его только с действительной подписью Python Software Foundation.
 function Install-BasketPythonDirect {
     Write-Host 'WinGet не найден. Скачиваю установщик с официального сайта python.org.'
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -130,6 +142,7 @@ function Install-BasketPythonDirect {
     }
 }
 
+# Выбирает WinGet или официальный загрузчик; после ошибки не запускает второй установщик.
 function Install-BasketPython {
     $winget = Get-Command winget.exe -CommandType Application -ErrorAction SilentlyContinue
     if ($winget) {
@@ -137,13 +150,15 @@ function Install-BasketPython {
         & $winget.Source install --id Python.Python.3.14 --exact --source winget --scope user --silent --accept-source-agreements --accept-package-agreements | Out-Host
         $installExitCode = $LASTEXITCODE
         if ($installExitCode -ne 0) {
-            # Respect cancellation: never start another installer after an error.
+            # Уважаем отмену: после ошибки другой установщик не запускается.
             throw "WinGet завершился с кодом $installExitCode. Проверьте интернет и сообщения выше, затем повторите запуск."
         }
     }
     else { Install-BasketPythonDirect }
 }
 
+# Сохраняет неработающую .venv в резервной папке, чтобы launcher.py создал новую.
+# Папка instance с продуктами, корзинами и ценами остаётся на месте.
 function Repair-BasketEnvironment {
     $environment = Join-Path $script:BasketProjectRoot '.venv'
     if (-not (Test-Path -LiteralPath $environment)) { return }
@@ -155,12 +170,15 @@ function Repair-BasketEnvironment {
     Write-Host "Прежнее окружение сохранено в $backupName. Папка instance с данными сохраняется."
 }
 
+# Передаёт управление launcher.py через найденный Python и возвращает его код завершения.
 function Start-BasketApplication {
     param($PythonInfo)
     & $PythonInfo.path (Join-Path $script:BasketProjectRoot 'launcher.py') | Out-Host
     return $LASTEXITCODE
 }
 
+# Основной порядок: найти Python, при необходимости установить и проверить повторно.
+# InstallOnly заканчивается после подготовки Python, обычный режим запускает приложение.
 function Invoke-BasketSetup {
     param([switch]$InstallOnly)
     try {
@@ -168,7 +186,7 @@ function Invoke-BasketSetup {
         if ($null -eq $basketPython) {
             Write-Host 'Подходящий Python не найден. Нужна стабильная версия 3.12, 3.13 или 3.14.'
             Install-BasketPython
-            # Re-read absolute paths; no terminal restart or PATH refresh needed.
+            # Повторно читаем абсолютные пути; перезапуск окна и обновление PATH не требуются.
             $basketPython = Find-BasketPython
             if ($null -eq $basketPython) {
                 throw 'После установки Python пока не найден. Перезагрузите Windows, если установщик попросил, и повторите запуск.'
