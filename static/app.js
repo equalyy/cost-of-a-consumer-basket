@@ -21,7 +21,7 @@ if (chartData && window.Chart) {
   const data = JSON.parse(chartData.textContent);
   const currency = new Intl.NumberFormat("ru-RU", {
     style: "currency",
-    currency: "RUB",
+    currency: data.currency || "RUB",
   });
   Chart.defaults.font.family =
     "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
@@ -43,7 +43,8 @@ if (chartData && window.Chart) {
     };
   }
   Chart.defaults.color = palette().label;
-  // Общие параметры диаграмм: масштабирование, оси, сетка и подсказки с рублями.
+  // Общие параметры диаграмм: масштабирование, оси, сетка и денежные подсказки.
+  // Валюта и уже пересчитанные числа приходят с сервера; проценты не конвертируются.
   const commonOptions = {
     animation: false,
     responsive: true,

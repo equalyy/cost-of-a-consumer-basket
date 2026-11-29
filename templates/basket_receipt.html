@@ -66,9 +66,9 @@
                                 data-quote-value>
                                 {# Различаем известную цену, пропуск цены и невыбранный столбец.
                                 #}{% if cell and cell.price is not none %}
-                                    <span class="receipt-equation">{{ row.item.quantity|qty }} × {{ cell.price|money }} ₽</span>
+                                    <span class="receipt-equation">{{ row.item.quantity|qty }} × {{ cell.price|money }} {{ currency.symbol }}</span>
                                     <small class="receipt-unit-price" title="Цена от {{ cell.price_date|day }}">Цена за 1 {{ row.item.unit }}</small>
-                                    <strong class="receipt-line-total">{{ cell.cost|money }} ₽</strong>
+                                    <strong class="receipt-line-total">{{ cell.cost|money }} {{ currency.symbol }}</strong>
                                 {% elif cell %}
                                     <span class="missing-price">Нет цены</span>
                                 {% else %}
@@ -100,7 +100,7 @@
                         <td class="receipt-store-total" data-quote-value>
                             {% if slot.quote %}
                                 {% if slot.quote.known_count or not items %}
-                                    <strong>{{ slot.quote.total|money }} ₽</strong>
+                                    <strong>{{ slot.quote.total|money }} {{ currency.symbol }}</strong>
                                 {% else %}
                                     <strong>—</strong>
                                 {% endif %}
@@ -132,10 +132,12 @@
                 {% endif %}
             </div>
             <span class="receipt-mixed-total">{{ mixed.total|money if mixed.known_count else '—' }}
-                {% if mixed.known_count %}₽{% endif %}
+                {% if mixed.known_count %}{{ currency.symbol }}{% endif %}
             </span>
         </div>
     {% endif %}
+    {# Доставка всегда оформляется из одного магазина; смешанный минимум остаётся сравнением. #}
+    <div class="receipt-delivery-link"><a class="text-link" href="{{ url_for('delivery',basket=basket.id,date=receipt_date) }}">{{ icon('basket') }} Оформить локальную заявку на доставку {{ icon('arrow') }}</a></div>
     <div class="panel-footnote">
         {{ icon("clock") }} Последняя цена не позднее {{ receipt_date|day }}. Неполный итог включает позиции с известными ценами.
     </div>

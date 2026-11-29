@@ -29,7 +29,16 @@ PORT_FILE = ROOT / "instance" / "launcher-port"
 # Это служебный идентификатор исходников, а не версия пользовательских данных.
 def source_version():
     digest = hashlib.sha256()
-    for name in ("app.py", "launcher.py", "data_transfer.py", "database_migrations.py"):
+    for name in (
+        "app.py",
+        "launcher.py",
+        "data_transfer.py",
+        "database_migrations.py",
+        "currency.py",
+        "delivery.py",
+        "commerce_data.py",
+        "commerce_schema.sql",
+    ):
         digest.update(name.encode("utf-8"))
         digest.update((ROOT / name).read_bytes())
     return digest.hexdigest()

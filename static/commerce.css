@@ -1,0 +1,270 @@
+/*
+ * Валюты и локальная доставка в существующем дизайне «Сметрики».
+ * Все панели используют переменные editorial.css; выбор темы остаётся общим.
+ */
+html[data-theme] .currency-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+html[data-theme] .currency-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+html[data-theme] .currency-bar select {
+  width: 74px;
+  min-height: 42px;
+  padding: 9px 6px;
+  border-color: #605875;
+  background: #1b1938;
+  color: #f4f1fa;
+  font-size: 12px;
+}
+html[data-theme] .currency-settings {
+  color: #c9b4fa;
+  font-size: 10px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.currency-apply {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  min-height: 42px;
+  border: 1px solid #605875;
+  border-radius: 6px;
+  color: #f4f1fa;
+  background: #1b1938;
+}
+html[data-currency-ready="true"] .currency-apply {
+  display: none;
+}
+html[data-theme] .sidebar .currency-nav-settings {
+  display: none;
+}
+html[data-theme] .commerce-notice {
+  margin-bottom: 24px;
+  padding: 18px 22px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 12px;
+}
+html[data-theme] .checkout-selection {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(140px, 1fr)
+    auto;
+  align-items: end;
+}
+html[data-theme] .checkout-grid {
+  margin-top: 24px;
+  align-items: start;
+}
+html[data-theme] .checkout-grid > .panel {
+  min-width: 0;
+}
+html[data-theme] textarea {
+  width: 100%;
+  min-height: 80px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  resize: vertical;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+}
+html[data-theme] textarea:focus {
+  border-color: #a38ccb;
+  outline: 2px solid #a38ccb33;
+  outline-offset: 1px;
+}
+html[data-theme] .checkout-error {
+  margin: 0 24px 24px;
+}
+html[data-theme] .checkout-grid table {
+  min-width: 480px;
+}
+html[data-theme] .checkout-grid td {
+  vertical-align: top;
+}
+.order-totals {
+  display: grid;
+  gap: 14px;
+  padding: 24px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.order-totals > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.order-grand-total {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 20px;
+}
+.order-grand-total strong {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--purple);
+  font-variant-numeric: tabular-nums;
+}
+.order-details {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 14px 20px;
+  margin: 0;
+  padding: 24px;
+  font-size: 13px;
+}
+.order-details dt {
+  color: var(--muted);
+}
+.order-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.order-status {
+  display: inline-block;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--purple);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.status-completed {
+  color: var(--green);
+}
+.status-cancelled {
+  color: var(--muted);
+}
+.commerce-back {
+  margin-top: 24px;
+}
+.receipt-delivery-link {
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+}
+
+/* Дополнительные действия размещаются в меню уже на планшете, не сжимая текст ссылок. */
+@media (max-width: 1023px) {
+  .nav-shell {
+    position: relative;
+    flex-wrap: wrap;
+  }
+  html[data-theme] .brand {
+    margin-right: auto;
+  }
+  html[data-theme] .topbar-actions {
+    order: 2;
+  }
+  .nav-toggle {
+    order: 3;
+  }
+  html[data-theme] .sidebar nav {
+    position: static;
+    order: 4;
+    flex: 0 0 100%;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+  html[data-theme] .nav-link {
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 44px;
+    height: auto;
+    padding: 12px;
+    font-size: 14px;
+  }
+  html[data-theme] .sidebar .nav-link .icon {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
+  html[data-theme] .nav-link.active::after {
+    inset: 10px auto 10px 0;
+    width: 2px;
+    height: auto;
+  }
+  html[data-nav-ready="true"] .nav-toggle {
+    display: inline-flex;
+  }
+  html[data-nav-ready="true"] .sidebar nav {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    padding: 12px 20px 20px;
+    background: var(--editorial-primary);
+    border-bottom: 1px solid #605875;
+  }
+  html[data-nav-ready="true"] .sidebar nav:not([data-open="true"]) {
+    display: none;
+  }
+  html[data-theme] .sidebar .currency-nav-settings {
+    display: flex;
+  }
+  html[data-theme] .checkout-selection {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+/* На телефоне сохраняются все действия и 44px-области нажатия. */
+@media (max-width: 767px) {
+  html[data-theme] .currency-settings {
+    display: none;
+  }
+  html[data-theme] .currency-bar select {
+    width: 66px;
+    min-height: 44px;
+  }
+  html[data-theme] .checkout-selection,
+  html[data-theme] .checkout-grid {
+    grid-template-columns: 1fr;
+  }
+  html[data-theme] textarea {
+    font-size: 16px;
+  }
+  .order-details {
+    grid-template-columns: 1fr;
+    gap: 7px;
+    padding: 20px;
+  }
+  .order-details dd {
+    margin-bottom: 10px;
+  }
+  .order-totals {
+    padding: 20px;
+  }
+  html[data-theme] .checkout-error {
+    margin-right: 20px;
+    margin-left: 20px;
+  }
+}
+@media (max-width: 600px) {
+  html[data-theme] .brand {
+    font-size: 20px;
+    gap: 0;
+  }
+  html[data-theme] .brand-symbol {
+    display: none;
+  }
+  .nav-shell {
+    gap: 8px;
+  }
+  html[data-theme] .topbar-actions {
+    gap: 8px;
+  }
+}

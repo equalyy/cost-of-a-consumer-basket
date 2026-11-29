@@ -16,6 +16,8 @@ from zipfile import ZipFile
 
 from openpyxl import Workbook, load_workbook
 
+from commerce_data import COMMERCE_COLUMNS, merge_commerce, validate_commerce
+
 # Описание пяти разделов файла и обязательных полей. ID связывают записи между разделами.
 COLUMNS = {
     "products": ["id", "name", "unit"],
@@ -45,6 +47,21 @@ MIME = {
 # Ограничение числа записей защищает импорт от слишком больших наборов.
 MAX_ROWS = 50000
 
+# Версия 1 остаётся для прежних пяти таблиц; версия 2 добавляет курсы и снимки заявок.
+ALL_CSV_COLUMNS = CSV_COLUMNS + list(
+    dict.fromkeys(
+        key
+        for columns in COMMERCE_COLUMNS.values()
+        for key in columns
+        if key not in CSV_COLUMNS
+    )
+)
+
+
+# Единая карта полей используется всеми тремя форматами без потери старых файлов.
+def transfer_columns(data):
+    return {**COLUMNS, **COMMERCE_COLUMNS} if data.get("version") == 2 else COLUMNS
+
 
 # Общая ошибка переноса, содержащая одно или несколько понятных сообщений.
 class TransferError(ValueError):
@@ -55,8 +72,12 @@ class TransferError(ValueError):
 
 
 # Создаёт структуру формата версии 1 с пятью пустыми коллекциями сущностей.
-def empty_data():
-    return {"version": 1, **{table: [] for table in COLUMNS}}
+# Аргумент version=2 дополнительно создаёт разделы курсов, заявок и их позиций.
+def empty_data(version=1):
+    return {
+        "version": version,
+        **{table: [] for table in transfer_columns({"version": version})},
+    }
 
 
 # Читает бизнес-таблицы из SQLite, сохраняя ID и связи.
@@ -69,6 +90,12 @@ def export_data(db):
             if table == "prices":
                 record["price"] = format(Decimal(record.pop("cents")) / 100, ".2f")
             data[table].append(record)
+    extras = {
+        table: [dict(row) for row in db.execute(f"SELECT * FROM {table}").fetchall()]
+        for table in COMMERCE_COLUMNS
+    }
+    if any(extras.values()):
+        data.update(extras, version=2)
     return data
 
 
@@ -94,13 +121,18 @@ def restore_text(value):
 # Преобразует единый набор данных в байты JSON, CSV или книги XLSX.
 # CSV получает UTF-8 с BOM; в XLSX сущности распределяются по отдельным листам.
 def encode_file(data, file_format):
+    columns_map = transfer_columns(data)
     if file_format == "json":
         return json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
     if file_format == "csv":
         stream = io.StringIO(newline="")
-        writer = csv.DictWriter(stream, fieldnames=CSV_COLUMNS, delimiter=";")
+        writer = csv.DictWriter(
+            stream,
+            fieldnames=ALL_CSV_COLUMNS if data.get("version") == 2 else CSV_COLUMNS,
+            delimiter=";",
+        )
         writer.writeheader()
-        for table, columns in COLUMNS.items():
+        for table, columns in columns_map.items():
             for row in data[table]:
                 writer.writerow(
                     {
@@ -113,7 +145,7 @@ def encode_file(data, file_format):
     if file_format == "xlsx":
         workbook = Workbook()
         workbook.remove(workbook.active)
-        for table, columns in COLUMNS.items():
+        for table, columns in columns_map.items():
             sheet = workbook.create_sheet(table)
             sheet.append(columns)
             sheet.freeze_panes = "A2"
@@ -155,16 +187,19 @@ def decode_file(content, file_format):
                 io.StringIO(text, newline=""),
                 delimiter=dialect.delimiter if dialect else ";",
             )
-            if reader.fieldnames != CSV_COLUMNS:
+            if reader.fieldnames == ALL_CSV_COLUMNS:
+                data = empty_data(2)
+            elif reader.fieldnames != CSV_COLUMNS:
                 raise TransferError(
                     "CSV — неверные заголовки. Скачайте шаблон и сохраните файл в UTF-8."
                 )
+            columns_map = transfer_columns(data)
             for index, row in enumerate(reader, 2):
                 if index > MAX_ROWS + 1:
                     raise TransferError(f"Файл содержит больше {MAX_ROWS} записей.")
                 table = row.get("entity")
                 if (
-                    table not in COLUMNS
+                    table not in columns_map
                     or None in row
                     or any(value is None for value in row.values())
                 ):
@@ -173,7 +208,7 @@ def decode_file(content, file_format):
                     )
                 data[table].append(
                     {
-                        **{key: restore_text(row[key]) for key in COLUMNS[table]},
+                        **{key: restore_text(row[key]) for key in columns_map[table]},
                         "_location": f"CSV, строка {reader.line_num}",
                     }
                 )
@@ -196,12 +231,14 @@ def decode_file(content, file_format):
                 io.BytesIO(content), read_only=True, data_only=False
             )
             try:
-                if set(workbook.sheetnames) != set(COLUMNS):
+                if set(workbook.sheetnames) == set(COLUMNS) | set(COMMERCE_COLUMNS):
+                    data = empty_data(2)
+                elif set(workbook.sheetnames) != set(COLUMNS):
                     raise TransferError(
                         "XLSX должен содержать пять листов из шаблона — products, stores, baskets, items, prices."
                     )
                 count = 0
-                for table, columns in COLUMNS.items():
+                for table, columns in transfer_columns(data).items():
                     if (
                         workbook[table].max_row
                         and workbook[table].max_row > MAX_ROWS + 1
@@ -253,12 +290,35 @@ def decode_file(content, file_format):
 # Проверяет поля, числа, даты, уникальность и связи до записи в базу.
 # Собирает до 50 сообщений; нормализует ID, количества и цену в копейках.
 def validate_data(data, positive_decimal, parse_date):
+    # Новые разделы проверяются отдельно; старые записи проходят прежние правила без ослабления.
+    if (
+        isinstance(data, dict)
+        and type(data.get("version")) is int
+        and data["version"] == 2
+    ):
+        all_tables = {**COLUMNS, **COMMERCE_COLUMNS}
+        if any(not isinstance(data.get(table), list) for table in all_tables):
+            raise TransferError("Формат версии 2 должен содержать все восемь разделов.")
+        if sum(len(data[table]) for table in all_tables) > MAX_ROWS:
+            raise TransferError(f"Файл содержит больше {MAX_ROWS} записей.")
+        result = validate_data(
+            {"version": 1, **{table: data[table] for table in COLUMNS}},
+            positive_decimal,
+            parse_date,
+        )
+        try:
+            result.update(
+                validate_commerce(data, positive_decimal, parse_date), version=2
+            )
+        except (ValueError, TypeError) as error:
+            raise TransferError(str(error)) from error
+        return result
     if (
         not isinstance(data, dict)
         or type(data.get("version")) is not int
         or data["version"] != 1
     ):
-        raise TransferError("Ожидается формат версии 1. Скачайте файл-шаблон.")
+        raise TransferError("Ожидается формат версии 1 или 2. Скачайте файл-шаблон.")
     if any(not isinstance(data.get(table), list) for table in COLUMNS):
         raise TransferError("Файл должен содержать все пять разделов из шаблона.")
     if sum(len(data[table]) for table in COLUMNS) > MAX_ROWS:
@@ -354,14 +414,30 @@ def validate_data(data, positive_decimal, parse_date):
 
 # Объединяет проверенный файл с базой, сопоставляя входные ID по названиям справочников.
 # Режим keep сохраняет совпадения, update обновляет количества и цены; сбой откатывает всё.
-def merge_data(db, data, mode):
+def merge_data(db, data, mode, _nested=False):
     if mode not in ("keep", "update"):
         raise TransferError("Выберите способ обработки совпадающих записей.")
+    # Внешняя транзакция объединяет прежние таблицы и новые данные: частичный импорт исключён.
+    if data.get("version") == 2:
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            core = {"version": 1, **{table: data[table] for table in COLUMNS}}
+            counts = merge_data(db, core, mode, _nested=True)
+            extra = merge_commerce(db, data, mode)
+            counts = {key: counts[key] + extra[key] for key in counts}
+            db.commit()
+            return counts
+        except (ValueError, sqlite3.Error) as error:
+            db.rollback()
+            if isinstance(error, ValueError) and not isinstance(error, TransferError):
+                raise TransferError(str(error)) from error
+            raise
     counts = {"added": 0, "updated": 0, "skipped": 0}
     mapping = {}
     try:
         # Одна транзакция охватывает справочники, позиции и цены: частичный импорт недопустим.
-        db.execute("BEGIN IMMEDIATE")
+        if not _nested:
+            db.execute("BEGIN IMMEDIATE")
         # Сначала сопоставляем справочники по названиям и строим карту входной ID → ID текущей базы.
         for table in ("products", "stores", "baskets"):
             mapping[table] = {}
@@ -428,9 +504,11 @@ def merge_data(db, data, mode):
                     counts["updated"] += 1
                 else:
                     counts["skipped"] += 1
-        db.commit()
+        if not _nested:
+            db.commit()
     except (TransferError, sqlite3.Error):
-        db.rollback()
+        if not _nested:
+            db.rollback()
         raise
     return counts
 

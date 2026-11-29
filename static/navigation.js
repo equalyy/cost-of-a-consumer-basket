@@ -36,7 +36,7 @@
   });
   // При возвращении к широкой версии закрываем состояние мобильного меню.
   window
-    .matchMedia("(min-width: 768px)")
+    .matchMedia("(min-width: 1024px)")
     .addEventListener("change", (event) => {
       if (event.matches) setOpen(false);
     });

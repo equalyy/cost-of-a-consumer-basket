@@ -1,0 +1,113 @@
+{# Карточка неизменяемого снимка: суммы используют plain_money и собственный курс заявки. #}
+{% extends 'base.html' %}
+{% block title %}Заявка № {{ order.id[:8]|upper }}{% endblock %}
+{% block content %}
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">СОХРАНЁННЫЙ СНИМОК КОРЗИНЫ</div>
+            <h1>
+                Заявка № {{ order.id[:8]|upper }}<span class="purple">.</span>
+            </h1>
+            <p>{{ order.created_label }} · {{ order.store_name }}</p>
+        </div>
+    </div>
+    <div class="info-note commerce-notice">
+        {{ icon("info") }} Это локальная заявка MVP. Она не передана магазину, оплата не выполнялась.
+    </div>
+    <div class="manage-grid checkout-grid">
+        <section class="panel">
+            <div class="panel-heading">
+                <h2>Получатель и доставка</h2>
+                <span class="order-status status-{{ order.status }}">{{ order.status_label }}</span>
+            </div>
+            {# Обрезаются отступы HTML, но сохраняются переводы строк самого адреса/комментария. #}
+            <dl class="order-details">
+                <dt>Получатель</dt>
+                <dd>
+                    {{- order.recipient -}}
+                </dd>
+                <dt>Телефон</dt>
+                <dd>
+                    {{- order.phone -}}
+                </dd>
+                <dt>Адрес</dt>
+                <dd>
+                    {{- order.address -}}
+                </dd>
+                <dt>Желаемая дата</dt>
+                <dd>
+                    {{- order.delivery_date|day if order.delivery_date else 'Не указана' -}}
+                </dd>
+                {% if order.comment %}
+                    <dt>Комментарий</dt>
+                    <dd>
+                        {{- order.comment -}}
+                    </dd>
+                {% endif %}
+                <dt>Валюта заявки</dt>
+                <dd>{{ order.currency_code }} · 1 {{ order.currency_code }} = {{ order.rub_per_unit|rate }} ₽</dd>
+            </dl>
+            {# Меняется только статус. Состав, реквизиты и курс сохранённой заявки остаются прежними. #}
+            <form method="post"
+                  action="{{ url_for('order_status',order_id=order.id) }}"
+                  class="stack-form">
+                {{ token() }}
+                <label>
+                    Локальный статус
+                    <select name="status">
+                        {% for value,label in statuses.items() %}
+                            <option value="{{ value }}" {{ 'selected' if value == order.status }}>{{ label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <button class="btn btn-secondary">Обновить статус</button>
+            </form>
+        </section>
+        <section class="panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>{{ order.basket_name }}</h2>
+                    <p>Цены на {{ order.price_date|day }} · {{ order.currency_code }}</p>
+                </div>
+            </div>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Продукт</th>
+                            <th>Количество × цена</th>
+                            <th class="number">Сумма</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for line in order.lines %}
+                            <tr>
+                                <td>{{ line.product_name }}</td>
+                                <td>{{ line.quantity|qty }} {{ line.unit }} × {{ line.price|plain_money }} {{ order.symbol }}</td>
+                                <td class="number">{{ line.cost|plain_money }} {{ order.symbol }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="order-totals">
+                <div>
+                    <span>Товары</span><strong>{{ order.subtotal|plain_money }} {{ order.symbol }}</strong>
+                </div>
+                <div>
+                    <span>Доставка</span><strong>{{ order.delivery|plain_money }} {{ order.symbol }}</strong>
+                </div>
+                <div class="order-grand-total">
+                    <span>Итого</span><strong>{{ order.total|plain_money }} {{ order.symbol }}</strong>
+                </div>
+            </div>
+            <p class="panel-footnote">
+                История не пересчитывается при смене валюты, курса, цен или состава корзины. Округление итога выполняется после сложения позиций.
+            </p>
+        </section>
+    </div>
+    <p class="commerce-back">
+        <a class="text-link" href="{{ url_for('delivery') }}">{{ icon("arrow") }} Все заявки и новая доставка</a>
+    </p>
+{% endblock %}

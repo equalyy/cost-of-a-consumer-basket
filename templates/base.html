@@ -98,6 +98,9 @@
         {# Новый визуальный слой по DESIGN.md подключён последним; базовые стили и их пояснения сохранены. #}
         <link rel="stylesheet" href="{{ url_for('static',filename='editorial.css') }}">
         <script defer src="{{ url_for('static',filename='navigation.js') }}"></script>
+        {# Валюты и локальная доставка добавляют только свои компоненты, сохраняя визуальный слой. #}
+        <link rel="stylesheet" href="{{ url_for('static',filename='commerce.css') }}">
+        <script defer src="{{ url_for('static',filename='currency.js') }}"></script>
         <script defer src="{{ url_for('static',filename='vendor/chart.umd.js') }}"></script><script defer src="{{ url_for('static',filename='app.js') }}"></script>
     </head>
     <body class="editorial-app">
@@ -116,16 +119,26 @@
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
                 </button>
                 <nav id="main-navigation" aria-label="Главная навигация">
-                    {% for endpoint,label,glyph in [('comparison','Сравнение','compare'),('baskets','Мои корзины','basket'),('prices','Магазины и цены','store'),('dynamics','Динамика','trend'),('transfer','Перенос данных','arrow')] %}
+                    {% for endpoint,label,glyph in [('comparison','Сравнение','compare'),('baskets','Мои корзины','basket'),('prices','Магазины и цены','store'),('dynamics','Динамика','trend'),('delivery','Доставка','basket'),('transfer','Перенос данных','arrow')] %}
                         <a href="{{ url_for(endpoint) }}"
                            class="nav-link {{ 'active' if nav == endpoint }}"
                            {% if nav == endpoint %}aria-current="page"{% endif %}>{{ icon(glyph) }}{{ label }}
                             {% if nav == endpoint %}<span class="nav-dot"></span>{% endif %}
                         </a>
                     {% endfor %}
+                    <a class="nav-link currency-nav-settings {{ 'active' if nav == 'currencies' }}" href="{{ url_for('currencies') }}">{{ icon('wallet') }} Валюты и курсы</a>
                 </nav>
                 {# Верхняя панель со статусом и кнопкой theme-toggle, которой управляет theme.js.
                 #}<section class="topbar-actions">
+                    {# Переключается валюта отображения. Форма защищена тем же CSRF, что и остальные действия. #}
+                    <div class="currency-tools">
+                        <form method="post" action="{{ url_for('select_currency') }}" class="currency-bar" id="currency-form">
+                            {{ token() }}<input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+                            <select name="currency" aria-label="Валюта отображения">{% for option in available_currencies %}<option value="{{ option.code }}" {{ 'selected' if option.code == currency.code }} {% if option.rate is none %}disabled{% endif %}>{{ option.code }}</option>{% endfor %}</select>
+                            <button class="currency-apply" type="submit" aria-label="Применить валюту">{{ icon('check') }}</button>
+                        </form>
+                        <a href="{{ url_for('currencies') }}" class="currency-settings" title="Валюты и ручные курсы">Курсы</a>
+                    </div>
                     <span class="local-status"><i></i> Локально</span>
                     <button type="button"
                             class="theme-toggle"
@@ -156,8 +169,8 @@
         </header>
         <div class="main-shell">
             <div class="topbar">
-                <div>Личное пространство <span>/</span> <strong>{{ {'comparison':'Сравнение','baskets':'Мои корзины','prices':'Магазины и цены','dynamics':'Динамика','transfer':'Перенос данных'}.get(nav,'Сметрика') }}</strong></div>
-                <span class="workspace-caption">Ваши данные. Ваши решения.</span>
+                <div>Личное пространство <span>/</span> <strong>{{ {'comparison':'Сравнение','baskets':'Мои корзины','prices':'Магазины и цены','dynamics':'Динамика','delivery':'Доставка','currencies':'Валюты и курсы','transfer':'Перенос данных'}.get(nav,'Сметрика') }}</strong></div>
+                <span class="workspace-caption">{% if currency.code != 'RUB' %}Ручной курс: 1 {{ currency.code }} = {{ currency.rate|rate }} ₽{% else %}Базовая валюта — RUB{% endif %}</span>
             </div>
             <main id="main-content">
                 {% with messages=get_flashed_messages(with_categories=true) %}

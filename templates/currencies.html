@@ -1,0 +1,68 @@
+{# Настройка ручных курсов. Значения хранятся в exchange_rates, базовые цены остаются в RUB. #}
+{% extends 'base.html' %}
+{% block title %}Валюты и курсы{% endblock %}
+{% block content %}
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">ЕДИНАЯ БАЗА ДЛЯ СРАВНЕНИЯ</div>
+            <h1>
+                Валюты и курсы<span class="purple">.</span>
+            </h1>
+            <p>Выберите привычную валюту. Сравнивайте одинаковые данные.</p>
+        </div>
+    </div>
+    <div class="manage-grid">
+        <section class="panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>Ручные курсы</h2>
+                    <p>Сколько рублей стоит одна единица иностранной валюты.</p>
+                </div>
+                {{ icon("wallet") }}
+            </div>
+            {# Оба курса проверяются до записи: ошибка одного поля отменяет весь набор изменений. #}
+            <form method="post" class="stack-form">
+                {{ token() }}
+                {% for code in ['USD','EUR'] %}
+                    <label>
+                        1 {{ code }} в рублях
+                        <input name="{{ code }}"
+                               type="number"
+                               min="0.000001"
+                               max="1000000"
+                               step="0.000001"
+                               placeholder="Введите свой курс"
+                               value="{{ request.form.get(code, rates[code].rub_per_unit if code in rates else '') }}"
+                               {% if errors.get(code) %}aria-invalid="true"{% endif %}>
+                    </label>
+                    {% if errors.get(code) %}<p class="field-error" role="alert">{{ errors[code] }}</p>{% endif %}
+                    {% if code in rates %}<p class="form-help">Обновлено {{ rates[code].updated_at|moscow }}</p>{% endif %}
+                {% endfor %}
+                <p class="form-help">
+                    Пустое поле отключает валюту. RUB всегда имеет курс 1. Официальные или автоматические котировки здесь не загружаются.
+                </p>
+                <button class="btn btn-primary">{{ icon("check") }} Сохранить курсы</button>
+            </form>
+        </section>
+        <section class="panel">
+            <div class="panel-heading">
+                <h2>Как работает пересчёт</h2>
+            </div>
+            <div class="stack-form">
+                <p>
+                    После сохранения курса выберите <strong>RUB, USD или EUR</strong> в верхней панели. Таблицы, карточки и графики покажут суммы в выбранной валюте.
+                </p>
+                <p>
+                    Цены хранятся в рублях. При вводе цены можно указать валюту: сервер приведёт значение к рублям по текущему ручному курсу.
+                </p>
+                <p>
+                    При сравнении дат к обеим датам применяется один текущий курс. Процент изменения отражает изменение цен корзины, а не колебание валют.
+                </p>
+                <div class="info-note">
+                    {{ icon("info") }} Итоги рассчитываются без промежуточного округления и показываются до сотых. Сохранённые заявки используют свой зафиксированный курс.
+                </div>
+                <a class="text-link" href="{{ url_for('comparison') }}">Перейти к сравнению {{ icon("arrow") }}</a>
+            </div>
+        </section>
+    </div>
+{% endblock %}

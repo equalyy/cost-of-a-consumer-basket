@@ -56,7 +56,7 @@
                                required>
                     </label>
                     <label>
-                        Цена за единицу, ₽ <span class="required">*</span>
+                        Цена за единицу <span class="required">*</span>
                         <input name="price"
                                type="number"
                                min="0.01"
@@ -67,6 +67,11 @@
                                required>
                     </label>
                 </div>
+                {# Валюта ввода не меняет формат хранения: сервер фиксирует рублёвую цену по ручному курсу. #}
+                <label>Валюта вводимой цены<select name="price_currency">
+                    {% for option in available_currencies %}<option value="{{ option.code }}" {{ 'selected' if request.form.get('price_currency',currency.code) == option.code }} {% if option.rate is none %}disabled{% endif %}>{{ option.code }} {{ option.symbol }}{% if option.rate is none %} · задайте курс{% endif %}</option>{% endfor %}
+                </select></label>
+                <p class="form-help">После сохранения цена фиксируется в RUB. <a class="text-link" href="{{ url_for('currencies') }}">Настроить ручные курсы</a></p>
                 {{ error("price") }}
                 <p class="form-help">Цена для того же магазина, продукта и даты будет обновлена.</p>
                 <button class="btn btn-primary"
@@ -210,7 +215,7 @@
                                 <strong>{{ r.product }}</strong>
                             </td>
                             <td>{{ r.store }}</td>
-                            <td class="number">{{ r.cents|cents }} ₽ / {{ r.unit }}</td>
+                            <td class="number">{{ r.cents|cents }} {{ currency.symbol }} / {{ r.unit }}</td>
                             <td>
                                 <form method="post"
                                       data-confirm="Удалить цену {{ r.product }} в магазине {{ r.store }} за {{ r.date|day }}?">

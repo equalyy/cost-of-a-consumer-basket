@@ -31,6 +31,8 @@ from flask import (
 
 from launcher import instance_id, source_version
 from database_migrations import repair_windows_units, normalize_legacy_demo_names
+from currency import chart_amount, configured_rate, current_currency, register_currency
+from delivery import register_delivery
 
 from data_transfer import (
     MIME,
@@ -217,6 +219,9 @@ def create_app(test_config=None):
         app.config["DEMO_NAMES_BACKUP"] = normalize_legacy_demo_names(
             db(), app.config["DATABASE"]
         )
+        # Новые таблицы создаются отдельно, не меняя старые цены и существующие ID.
+        db().executescript((ROOT / "commerce_schema.sql").read_text(encoding="utf-8"))
+        db().commit()
 
     # Перед запросом создаёт CSRF-токен и сообщает о выполненных исправлениях базы.
     # Для POST сверяет токен формы с сессией, чтобы отклонить постороннюю отправку.
@@ -249,7 +254,16 @@ def create_app(test_config=None):
     # Передаёт всем HTML-шаблонам CSRF-токен и название текущего раздела навигации.
     @app.context_processor
     def common():
-        return {"csrf": session.get("csrf", ""), "nav": request.endpoint}
+        nav = (
+            "delivery"
+            if request.endpoint in ("order_detail", "order_status")
+            else request.endpoint
+        )
+        return {"csrf": session.get("csrf", ""), "nav": nav}
+
+    # Дополнения MVP используют то же соединение, CSRF и серверные правила расчёта.
+    register_currency(app, db, money)
+    register_delivery(app, db, calculate, parse_date)
 
     # Загружает корзины и выбирает ID из адреса страницы.
     # Если подходящей корзины нет, используется первая существующая либо None.
@@ -308,8 +322,9 @@ def create_app(test_config=None):
         full = [r for r in rows if r["complete"]]
         saving = max(r["total"] for r in full) - best["total"] if best else None
         chart = {
+            "currency": current_currency()["code"],
             "labels": [r["name"] for r in rows],
-            "values": [float(r["total"]) for r in rows],
+            "values": [chart_amount(r["total"]) for r in rows],
             "complete": [r["complete"] for r in rows],
             "best": best["id"] if best else None,
             "ids": [r["id"] for r in rows],
@@ -561,9 +576,13 @@ def create_app(test_config=None):
                     store_id = require_id("store_id", "stores")
                     product_id = require_id("product_id", "products")
                     on_date = parse_date(request.form.get("date"))
-                    cents = int(
-                        positive_decimal(request.form.get("price"), "Цена", 2) * 100
+                    # Ввод в иностранной валюте приводится к рублям один раз при сохранении.
+                    entered = positive_decimal(request.form.get("price"), "Цена", 2)
+                    rate = configured_rate(
+                        db(), request.form.get("price_currency", "RUB")
                     )
+                    rubles = (entered * rate).quantize(CENT, rounding=ROUND_HALF_UP)
+                    cents = int(positive_decimal(str(rubles), "Цена в рублях", 2) * 100)
                     db().execute(
                         "INSERT INTO prices(store_id,product_id,date,cents) VALUES (?,?,?,?) ON CONFLICT(store_id,product_id,date) DO UPDATE SET cents=excluded.cents",
                         (store_id, product_id, on_date, cents),
@@ -634,7 +653,16 @@ def create_app(test_config=None):
     def transfer_counts():
         return {
             table: db().execute(f"SELECT count(*) FROM {table}").fetchone()[0]
-            for table in ("products", "stores", "baskets", "items", "prices")
+            for table in (
+                "products",
+                "stores",
+                "baskets",
+                "items",
+                "prices",
+                "orders",
+                "order_lines",
+                "exchange_rates",
+            )
         }
 
     # Принимает импортированный файл, проверяет формат и вызывает модуль data_transfer.
@@ -746,6 +774,9 @@ def create_app(test_config=None):
                 return redirect(url_for("transfer"), code=303)
             # Сначала удаляются зависимые позиции и цены, затем справочники; это одна транзакция.
             for table in (
+                "order_lines",
+                "orders",
+                "exchange_rates",
                 "items",
                 "prices",
                 "baskets",
@@ -764,8 +795,9 @@ def create_app(test_config=None):
             )
             return redirect(url_for("transfer"), code=303)
         session["csrf"] = secrets.token_hex(32)
+        session["currency"] = "RUB"
         flash(
-            "Все продукты, магазины, корзины и цены удалены из базы приложения.",
+            "Все продукты, магазины, корзины, цены, заявки и курсы удалены из базы приложения.",
             "success",
         )
         return redirect(url_for("transfer"), code=303)
@@ -810,7 +842,10 @@ def create_app(test_config=None):
     @app.get("/dynamics")
     def dynamics():
         baskets, basket, start, end = selection()
-        rows, chart = [], {"labels": [], "datasets": []}
+        rows, chart = (
+            [],
+            {"labels": [], "datasets": [], "currency": current_currency()["code"]},
+        )
         if basket:
             dates = sorted(
                 set(
@@ -859,7 +894,7 @@ def create_app(test_config=None):
                             else ""
                         ),
                         "data": [
-                            float(snapshot[index]["total"])
+                            chart_amount(snapshot[index]["total"])
                             if snapshot[index]["known_count"]
                             else None
                             for snapshot in snapshots

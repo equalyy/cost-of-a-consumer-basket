@@ -1,0 +1,232 @@
+{# Локальная заявка MVP: выбор полных цен, проверяемая сервером котировка, контакты и история. #}
+{% extends 'base.html' %}
+{% block title %}Доставка{% endblock %}
+{% block content %}
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">ОТ КОРЗИНЫ — К ЗАЯВКЕ</div>
+            <h1>
+                Доставка<span class="purple">.</span>
+            </h1>
+            <p>Сохраните состав, адрес и стоимость в одной локальной заявке.</p>
+        </div>
+    </div>
+    <div class="info-note commerce-notice">
+        {{ icon("info") }} MVP: заявка сохраняется на вашем компьютере. Оплаты, отправки в магазин и вызова курьера нет. Для разных магазинов создавайте отдельные заявки.
+    </div>
+    <section class="panel">
+        <div class="panel-heading">
+            <h2>Выберите корзину и магазин</h2>
+            <span class="unit-tag">{{ currency.code }}</span>
+        </div>
+        <form method="get" class="stack-form checkout-selection">
+            <label>
+                Корзина
+                <select name="basket" required>
+                    <option value="">Выберите корзину</option>
+                    {% for b in baskets %}
+                        <option value="{{ b.id }}" {{ 'selected' if b.id == selected_basket }}>{{ b.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>
+                Магазин
+                <select name="store" required>
+                    <option value="">Выберите магазин</option>
+                    {% for s in stores %}
+                        <option value="{{ s.id }}" {{ 'selected' if s.id == selected_store }}>{{ s.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>
+                Цены на дату
+                <input type="date" name="date" value="{{ on_date }}" required>
+            </label>
+            <button class="btn btn-secondary">Показать состав {{ icon("arrow") }}</button>
+        </form>
+        {% if errors.get('selection') %}
+            <div class="field-error checkout-error" role="alert">{{ errors.selection }}</div>
+        {% endif %}
+        {% if not baskets %}
+            <div class="empty">
+                <h3>Сначала создайте корзину</h3>
+                <p>Для заявки нужны продукты, количества и полные цены выбранного магазина.</p>
+                <a class="btn btn-primary" href="{{ url_for('baskets') }}">Мои корзины {{ icon("arrow") }}</a>
+            </div>
+        {% endif %}
+    </section>
+    {% if quote %}
+        <div class="manage-grid checkout-grid">
+            <section class="panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Получатель и адрес</h2>
+                        <p>Контакты сохраняются только в вашей локальной базе.</p>
+                    </div>
+                </div>
+                {# Скрытые суммы отсутствуют: сервер пересчитывает цену и проверяет подписанный снимок. #}
+                <form method="post"
+                      class="stack-form"
+                      id="delivery-form"
+                      data-subtotal-cents="{{ quote.subtotal_cents }}"
+                      data-symbol="{{ quote.symbol }}">
+                    {{ token() }}
+                    <input type="hidden" name="basket" value="{{ selected_basket }}">
+                    <input type="hidden" name="store" value="{{ selected_store }}">
+                    <input type="hidden" name="date" value="{{ on_date }}">
+                    <input type="hidden" name="quote_token" value="{{ quote_token }}">
+                    {% if errors.get('form') %}<p class="field-error" role="alert">{{ errors.form }}</p>{% endif %}
+                    <label>
+                        Получатель <span class="required">*</span>
+                        <input name="recipient"
+                               required
+                               minlength="2"
+                               maxlength="100"
+                               autocomplete="name"
+                               value="{{ request.form.get('recipient', '') }}">
+                    </label>
+                    {% if errors.get('recipient') %}<p class="field-error" role="alert">{{ errors.recipient }}</p>{% endif %}
+                    <label>
+                        Телефон <span class="required">*</span>
+                        <input name="phone"
+                               type="tel"
+                               required
+                               maxlength="32"
+                               autocomplete="tel"
+                               placeholder="+7 (999) 123-45-67"
+                               value="{{ request.form.get('phone', '') }}">
+                    </label>
+                    {% if errors.get('phone') %}<p class="field-error" role="alert">{{ errors.phone }}</p>{% endif %}
+                    <label>
+                        Адрес доставки <span class="required">*</span><textarea name="address" required minlength="5" maxlength="500" rows="3" autocomplete="street-address">{{ request.form.get('address','') }}</textarea>
+                    </label>
+                    {% if errors.get('address') %}<p class="field-error" role="alert">{{ errors.address }}</p>{% endif %}
+                    <div class="form-row">
+                        <label>
+                            Желаемая дата
+                            <input name="delivery_date"
+                                   type="date"
+                                   min="{{ today }}"
+                                   value="{{ request.form.get('delivery_date', '') }}">
+                        </label>
+                        <label>
+                            Доставка, {{ quote.currency_code }} {{ quote.symbol }}
+                            <input name="delivery_fee"
+                                   type="number"
+                                   min="0"
+                                   max="1000000"
+                                   step="0.01"
+                                   required
+                                   value="{{ request.form.get('delivery_fee', '0.00') }}">
+                        </label>
+                    </div>
+                    {% for field in ['delivery_date','delivery_fee'] %}
+                        {% if errors.get(field) %}<p class="field-error" role="alert">{{ errors[field] }}</p>{% endif %}
+                    {% endfor %}
+                    <p class="form-help">
+                        Стоимость доставки укажите вручную. Значение 0 означает бесплатную доставку. Выбор даты не бронирует время курьера.
+                    </p>
+                    <label>
+                        Комментарий<textarea name="comment" maxlength="1000" rows="2">{{ request.form.get('comment','') }}</textarea>
+                    </label>
+                    {% if errors.get('comment') %}<p class="field-error" role="alert">{{ errors.comment }}</p>{% endif %}
+                    <button class="btn btn-primary" type="submit">{{ icon("check") }} Сохранить локальную заявку</button>
+                </form>
+            </section>
+            <section class="panel checkout-summary">
+                <div class="panel-heading">
+                    <div>
+                        <h2>{{ quote.basket_name }}</h2>
+                        <p>{{ quote.store_name }} · цены не позднее {{ on_date|day }}</p>
+                    </div>
+                    <span class="unit-tag">{{ quote.currency_code }}</span>
+                </div>
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Продукт</th>
+                                <th>Количество × цена</th>
+                                <th class="number">Сумма</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for line in quote.lines %}
+                                <tr>
+                                    <td>{{ line.product_name }}</td>
+                                    <td>{{ line.quantity|qty }} {{ line.unit }} × {{ line.price|plain_money }} {{ quote.symbol }}</td>
+                                    <td class="number">{{ line.cost|plain_money }} {{ quote.symbol }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="order-totals">
+                    <div>
+                        <span>Товары</span><strong>{{ quote.subtotal|plain_money }} {{ quote.symbol }}</strong>
+                    </div>
+                    <div>
+                        <span>Доставка</span><strong id="delivery-fee-display">{{ request.form.get('delivery_fee', '0') }} {{ quote.symbol }}</strong>
+                    </div>
+                    <div class="order-grand-total">
+                        <span>Итого</span><strong id="delivery-total-display">{{ quote.total|plain_money }} {{ quote.symbol }}</strong>
+                    </div>
+                </div>
+                <p class="panel-footnote">
+                    {% if quote.currency_code != 'RUB' %}
+                        Зафиксируется курс: 1 {{ quote.currency_code }} = {{ quote.rub_per_unit|rate }} ₽.
+                    {% endif %}
+                    Итог округляется после сложения неокруглённых позиций. Перед сохранением сервер заново проверит цены и состав.
+                </p>
+            </section>
+        </div>
+    {% endif %}
+    <section class="panel detail-panel">
+        <div class="panel-heading">
+            <div>
+                <h2>Мои заявки</h2>
+                <p>Последние 100 сохранённых заявок. Статусы меняются вручную.</p>
+            </div>
+        </div>
+        {% if orders %}
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Заявка</th>
+                            <th>Магазин</th>
+                            <th>Создана</th>
+                            <th>Статус</th>
+                            <th class="number">Итого</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for order in orders %}
+                            <tr>
+                                <td>
+                                    <a class="text-link"
+                                       href="{{ url_for('order_detail',order_id=order.id) }}">№ {{ order.id[:8]|upper }}</a>
+                                </td>
+                                <td>{{ order.store_name }}</td>
+                                <td>{{ order.created_label }}</td>
+                                <td>
+                                    <span class="order-status status-{{ order.status }}">{{ order.status_label }}</span>
+                                </td>
+                                <td class="number">
+                                    {{ order.total|plain_money }} {{ order.symbol }} <small>{{ order.currency_code }}</small>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty compact">
+                <p>Заявок пока нет. Выберите полную корзину и заполните форму выше.</p>
+            </div>
+        {% endif %}
+    </section>
+    <script defer src="{{ url_for('static',filename='delivery.js') }}"></script>
+{% endblock %}

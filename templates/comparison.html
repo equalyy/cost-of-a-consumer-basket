@@ -30,7 +30,7 @@
                     <span>Самая выгодная корзина</span><span class="stat-icon">{{ icon("basket") }}</span>
                 </div>
                 <div class="stat-value">
-                    {{ best.total|money if best else '—' }} <small>₽</small>
+                    {{ best.total|money if best else '—' }} <small>{{ currency.symbol }}</small>
                 </div>
                 <div class="stat-bottom">
                     {% if best %}
@@ -46,7 +46,7 @@
                     <span>Возможная экономия</span><span class="stat-icon green">{{ icon("wallet") }}</span>
                 </div>
                 <div class="stat-value">
-                    {{ saving|money }} <small>₽</small>
+                    {{ saving|money }} <small>{{ currency.symbol }}</small>
                 </div>
                 <div class="stat-bottom muted">
                     {% if full|length > 1 %}
@@ -63,7 +63,7 @@
                 <div class="stat-value">
                     {{ delta.percent|signed if delta else '—' }}<small>%</small>
                     {% if delta %}
-                        <span class="change-badge {{ 'up' if delta.amount > 0 else 'good' }}">{{ delta.amount|signed }} ₽</span>
+                        <span class="change-badge {{ 'up' if delta.amount > 0 else 'good' }}">{{ delta.amount|amount_signed }} {{ currency.symbol }}</span>
                     {% endif %}
                 </div>
                 <div class="stat-bottom muted">{{ start|day }} — {{ end|day }} · минимум по магазинам</div>
@@ -79,7 +79,7 @@
                             {{ basket.name }} <span class="middot">·</span> {{ end|day }}
                         </p>
                     </div>
-                    <span class="unit-tag">₽ / корзина</span>
+                    <span class="unit-tag">{{ currency.symbol }} / корзина</span>
                 </div>
                 <div class="chart-container">
                     <canvas id="comparison-chart"
@@ -109,13 +109,13 @@
                             </small>
                         </div>
                         <div class="store-total">
-                            <strong>{{ row.total|money }} ₽</strong>
+                            <strong>{{ row.total|money }} {{ currency.symbol }}</strong>
                             {% if best and row.id == best.id %}
                                 <small class="good">{{ icon("check") }} Выгоднее всего</small>
                             {% elif not row.complete %}
                                 <small class="warning">Неполная</small>
                             {% elif best %}
-                                <small class="muted">+{{ (row.total-best.total)|money }} ₽</small>
+                                <small class="muted">+{{ (row.total-best.total)|money }} {{ currency.symbol }}</small>
                             {% endif %}
                         </div>
                     </div>
@@ -160,7 +160,7 @@
                                     {% for row in rows %}
                                         <td class="number {{ 'best-column' if best and row.id == best.id }}">
                                             {% if row.lines[idx].cost is not none %}
-                                                {{ row.lines[idx].cost|money }} <span class="currency">₽</span>
+                                                {{ row.lines[idx].cost|money }} <span class="currency">{{ currency.symbol }}</span>
                                             {% else %}
                                                 <span class="missing-price">Нет цены</span>
                                             {% endif %}
@@ -174,7 +174,7 @@
                                 <td colspan="2">Итого за корзину</td>
                                 {% for row in rows %}
                                     <td class="number {{ 'purple' if best and row.id == best.id }}">
-                                        {{ row.total|money }} ₽
+                                        {{ row.total|money }} {{ currency.symbol }}
                                         {% if not row.complete %}<small>Известные позиции</small>{% endif %}
                                     </td>
                                 {% endfor %}
@@ -188,7 +188,7 @@
                 </div>
             {% endif %}
             <div class="panel-footnote">
-                {{ icon("clock") }} Для расчёта используется последняя цена не позднее {{ end|day }}. Все суммы в рублях.
+                {{ icon("clock") }} Для расчёта используется последняя цена не позднее {{ end|day }}. Валюта отображения — {{ currency.code }}; базовые цены хранятся в RUB.
             </div>
         </section>
         {# JSON безопасно формирует фильтр tojson; static/app.js использует его для Chart.js.
