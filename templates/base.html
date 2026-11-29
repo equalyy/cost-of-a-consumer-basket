@@ -83,61 +83,55 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta name="theme-color" content="#1b1938">
+        {# Локальный SVG-знак отображается на вкладке браузера вместе с названием сайта. #}
+        <link rel="icon" type="image/svg+xml" href="{{ url_for('static',filename='images/smetrika-mark.svg') }}">
+        <link rel="preload" href="{{ url_for('static',filename='fonts/InterVariable.woff2') }}" as="font" type="font/woff2" crossorigin>
         {# Тема загружается до отображения страницы, чтобы сразу учесть сохранённый выбор.
         #}<script src="{{ url_for('static',filename='theme.js') }}"></script>
         <title>
             {% block title %}Сравнение{% endblock %}
-        · Корзина</title>
+        · Сметрика</title>
         {# Сначала базовая геометрия style.css, затем переопределения тем theme.css.
         #}<link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
         <link rel="stylesheet" href="{{ url_for('static',filename='theme.css') }}">
+        {# Новый визуальный слой по DESIGN.md подключён последним; базовые стили и их пояснения сохранены. #}
+        <link rel="stylesheet" href="{{ url_for('static',filename='editorial.css') }}">
+        <script defer src="{{ url_for('static',filename='navigation.js') }}"></script>
         <script defer src="{{ url_for('static',filename='vendor/chart.umd.js') }}"></script><script defer src="{{ url_for('static',filename='app.js') }}"></script>
     </head>
-    <body>
+    <body class="editorial-app">
+        {# Ссылка появляется при фокусе с клавиатуры и позволяет пропустить повторяющуюся навигацию. #}
+        <a class="skip-link" href="#main-content">К содержимому</a>
         {# Общая навигация: подсветка зависит от текущего обработчика Flask.
-        #}<aside class="sidebar">
-            <a class="brand" href="{{ url_for('comparison') }}"><span class="brand-symbol">{{ icon("basket") }}</span>корзина<span class="brand-dot">.</span></a>
-            <div class="workspace-label">ЛИЧНОЕ ПРОСТРАНСТВО</div>
-            <nav aria-label="Главная навигация">
-                {% for endpoint,label,glyph in [('comparison','Сравнение','compare'),('baskets','Мои корзины','basket'),('prices','Магазины и цены','store'),('dynamics','Динамика','trend'),('transfer','Перенос данных','arrow')] %}
-                    <a href="{{ url_for(endpoint) }}"
-                       class="nav-link {{ 'active' if nav == endpoint }}"
-                       {% if nav == endpoint %}aria-current="page"{% endif %}>{{ icon(glyph) }}{{ label }}
-                        {% if nav == endpoint %}<span class="nav-dot"></span>{% endif %}
-                    </a>
-                {% endfor %}
-            </nav>
-            <div class="sidebar-bottom">
-                <div class="sidebar-note">
-                    <span class="tiny-icon">{{ icon("leaf") }}</span><strong>Покупки с пониманием</strong>
-                    <p>
-                        Сравнивайте цены.
-                        <br>
-                        Планируйте расходы.
-                    </p>
-                </div>
-                <div class="profile">
-                    <span class="avatar">Я</span>
-                    <div>
-                        <strong>Моё пространство</strong><small>Локальные данные</small>
-                    </div>
-                    <span class="online-dot"></span>
-                </div>
-            </div>
-        </aside>
-        <div class="main-shell">
-            {# Верхняя панель со статусом и кнопкой theme-toggle, которой управляет theme.js.
-            #}<header class="topbar">
-                <div>
-                    Моё пространство <span>/</span> <strong>{{ {'comparison':'Сравнение','baskets':'Мои корзины','prices':'Магазины и цены','dynamics':'Динамика','transfer':'Перенос данных'}.get(nav,'Корзина') }}</strong>
-                </div>
-                <section class="topbar-actions">
-                    <span class="local-status"><i></i> Данные на вашем устройстве {{ icon("info") }}</span>
+        #}<header class="sidebar">
+            <div class="nav-shell">
+                {# Название «Сметрика» объединяет смету и метрики; ссылка ведёт на прежний экран сравнения. #}
+                <a class="brand" href="{{ url_for('comparison') }}" aria-label="Сметрика — сравнение стоимости">
+                    <span class="brand-symbol">{{ icon("basket") }}</span>
+                    <span class="brand-wordmark">сметрика<span class="brand-dot">.</span><small>ПОКУПКИ ПО СУЩЕСТВУ</small></span>
+                </a>
+                {# Мобильное меню меняет только видимость ссылок; все маршруты навигации остаются прежними. #}
+                <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Открыть меню" aria-controls="main-navigation" aria-expanded="false">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+                </button>
+                <nav id="main-navigation" aria-label="Главная навигация">
+                    {% for endpoint,label,glyph in [('comparison','Сравнение','compare'),('baskets','Мои корзины','basket'),('prices','Магазины и цены','store'),('dynamics','Динамика','trend'),('transfer','Перенос данных','arrow')] %}
+                        <a href="{{ url_for(endpoint) }}"
+                           class="nav-link {{ 'active' if nav == endpoint }}"
+                           {% if nav == endpoint %}aria-current="page"{% endif %}>{{ icon(glyph) }}{{ label }}
+                            {% if nav == endpoint %}<span class="nav-dot"></span>{% endif %}
+                        </a>
+                    {% endfor %}
+                </nav>
+                {# Верхняя панель со статусом и кнопкой theme-toggle, которой управляет theme.js.
+                #}<section class="topbar-actions">
+                    <span class="local-status"><i></i> Локально</span>
                     <button type="button"
                             class="theme-toggle"
                             id="theme-toggle"
-                            aria-label="Включить тёмную тему"
-                            aria-pressed="false">
+                            aria-label="Включить светлую тему"
+                            aria-pressed="true">
                         <svg class="icon theme-sun"
                              viewBox="0 0 24 24"
                              fill="none"
@@ -155,11 +149,17 @@
                              aria-hidden="true">
                             <path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z" />
                         </svg>
-                        <span id="theme-label">Светлая</span>
+                        <span id="theme-label">Тёмная</span>
                     </button>
                 </section>
-            </header>
-            <main>
+            </div>
+        </header>
+        <div class="main-shell">
+            <div class="topbar">
+                <div>Личное пространство <span>/</span> <strong>{{ {'comparison':'Сравнение','baskets':'Мои корзины','prices':'Магазины и цены','dynamics':'Динамика','transfer':'Перенос данных'}.get(nav,'Сметрика') }}</strong></div>
+                <span class="workspace-caption">Ваши данные. Ваши решения.</span>
+            </div>
+            <main id="main-content">
                 {% with messages=get_flashed_messages(with_categories=true) %}
                     {% for category,message in messages %}
                         <div class="flash {{ category }}" role="status">{{ icon("info") }}{{ message }}</div>
@@ -167,8 +167,22 @@
                 {% endwith %}
                 {# Здесь появится содержимое конкретного дочернего шаблона.
                 #}{% block content %}{% endblock %}
-                <footer>
-                    <span>Корзина · Анализ повседневных расходов</span><span>{{ icon("info") }} Учебный проект. Демонстрационные магазины и цены вымышлены.</span>
+                {# Бирюзовый завершающий блок из DESIGN.md ведёт к следующему существующему действию, без новой бизнес-логики. #}
+                {% set next_endpoint,next_label = {'comparison':('baskets','Открыть мои корзины'),'baskets':('prices','Перейти к ценам'),'prices':('comparison','Сравнить стоимость'),'dynamics':('baskets','Открыть мои корзины'),'transfer':('comparison','Перейти к сравнению')}.get(nav,('comparison','Перейти к сравнению')) %}
+                <section class="closing-band" aria-label="Следующий шаг">
+                    <div>
+                        <span class="band-eyebrow">ОТ ДАННЫХ — К РЕШЕНИЮ</span>
+                        <h2>Хорошие решения<br>начинаются с цифр.</h2>
+                        <p>Соберите свою корзину. Сравните цены. Выберите подходящее.</p>
+                    </div>
+                    <a class="btn closing-button" href="{{ url_for(next_endpoint) }}">{{ next_label }} {{ icon("arrow") }}</a>
+                </section>
+                <footer class="site-footer">
+                    <div class="footer-brand"><strong>сметрика.</strong><span>Ясный взгляд на повседневные расходы.</span></div>
+                    <div class="footer-detail">
+                        <div class="footer-links"><a href="{{ url_for('prices') }}">Добавить цену</a><a href="{{ url_for('transfer') }}">Ваши данные</a><span>{{ icon("leaf") }} Хранятся на вашем устройстве</span></div>
+                        <p>{{ icon("info") }} Учебный проект. Демонстрационные магазины и цены вымышлены.</p>
+                    </div>
                 </footer>
             </main>
         </div>

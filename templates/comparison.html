@@ -3,16 +3,15 @@
 Шаблон показывает готовые расчёты; формулы стоимости здесь не выполняются.
 #}{% extends 'base.html' %}
 {% block content %}
-    <div class="page-heading">
-        <div>
-            <div class="eyebrow">КАЖДАЯ ПОКУПКА — ОСОЗНАННО</div>
-            <h1>
-                Сравнение стоимости<span class="purple">.</span>
-            </h1>
-            <p>Одна корзина, разные магазины. Найдите свой выгодный вариант.</p>
+    {# Редакционный первый экран по DESIGN.md: портрет служит фоном, а действие ведёт в существующий раздел корзин. #}
+    <div class="page-heading comparison-hero">
+        <div class="hero-portrait" aria-hidden="true"><img src="{{ url_for('static',filename='images/smetrika-hero.webp') }}" width="1536" height="1024" alt="" fetchpriority="high" decoding="async"></div>
+        <div class="hero-copy">
+            <div class="eyebrow">СРАВНЕНИЕ СТОИМОСТИ КОРЗИНЫ</div>
+            <h1>Знать цены.<br>Выбирать лучше<span class="purple">.</span></h1>
+            <p>Одна корзина, разные магазины.<br>Найдите свой выгодный вариант.</p>
+            <a class="btn btn-primary hero-button" href="{{ url_for('baskets',basket=basket.id if basket else none) }}">{{ icon("basket") }} Изменить корзину {{ icon("arrow") }}</a>
         </div>
-        <a class="btn btn-primary"
-           href="{{ url_for('baskets',basket=basket.id if basket else none) }}">{{ icon("basket") }} Изменить корзину</a>
     </div>
     {# Пустое состояние предлагает сначала создать корзину.
     #}{% if not basket %}

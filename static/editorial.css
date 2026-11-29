@@ -1,0 +1,1579 @@
+/*
+ * Визуальная система «Сметрика» по DESIGN.md.
+ * Подключается после style.css и theme.css: их геометрия, состояния и пояснения сохранены.
+ * Этот файл задаёт только оформление. Формулы, маршруты и обработка данных не меняются.
+ * Основной ритм: индиго первого экрана → спокойные рабочие поверхности → бирюзовый финал.
+ */
+
+/* Локальный вариативный Inter поддерживает промежуточные веса 460 и 540 из дизайн-файла. */
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/InterVariable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* Общие размеры и фирменные цвета. Широкие таблицы сохраняют собственную прокрутку. */
+html[data-theme] {
+  --editorial-primary: #1b1938;
+  --editorial-deep: #0e0c1f;
+  --editorial-violet: #c9b4fa;
+  --editorial-teal: #0e3030;
+  --content-width: 1200px;
+  --page-gutter: 40px;
+  --sidebar: 0px;
+  scroll-padding-top: 110px;
+}
+
+/* Светлая тема: тёплые белые поверхности и мягкий серый текст вместо ярких неоновых заливок. */
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fafaf8;
+  --surface: #ffffff;
+  --surface-soft: #f6f4f8;
+  --ink: #292827;
+  --muted: #73706d;
+  --border: #e8e4dd;
+  --accent-soft: #f0ebf9;
+  --purple: #67518f;
+  --purple-dark: #1b1938;
+  --green: #155555;
+  --chart-grid: #eeeaf1;
+  --chart-label: #66616b;
+  --chart-full: #67518f;
+  --chart-other: #aaa0c6;
+  --chart-missing: #cbd6d3;
+  --chart-label-missing: #6a7974;
+  --chart-tooltip: #1b1938;
+  --chart-line-1: #67518f;
+  --chart-line-2: #155555;
+  --chart-line-3: #9d88c7;
+  --chart-line-4: #756d99;
+  --chart-line-5: #5f8c85;
+}
+
+/* Тёмная тема использует тот же язык форм; переключатель и сохранённый выбор работают как прежде. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #100f1e;
+  --surface: #1b1930;
+  --surface-soft: #24223c;
+  --ink: #f3f1f7;
+  --muted: #b5b0c3;
+  --border: #3b374c;
+  --accent-soft: #2b2543;
+  --purple: #c9b4fa;
+  --purple-dark: #ddcef9;
+  --green: #96c7bb;
+  --chart-grid: #353247;
+  --chart-label: #c3bed0;
+  --chart-full: #c9b4fa;
+  --chart-other: #817496;
+  --chart-missing: #536c68;
+  --chart-label-missing: #aac7bf;
+  --chart-tooltip: #0e0c1f;
+  --chart-line-1: #c9b4fa;
+  --chart-line-2: #88beb4;
+  --chart-line-3: #a39acc;
+  --chart-line-4: #e0d2f9;
+  --chart-line-5: #61968b;
+}
+
+html[data-theme] body {
+  margin: 0;
+  min-width: 0;
+  overflow-x: clip;
+  background: var(--bg);
+  color: var(--ink);
+  font-family:
+    "Inter",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  font-size: 16px;
+  font-weight: 460;
+  line-height: 1.5;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+html[data-theme] button,
+html[data-theme] input,
+html[data-theme] select {
+  font-family: inherit;
+}
+html[data-theme] h1,
+html[data-theme] h2,
+html[data-theme] h3 {
+  color: var(--ink);
+  font-weight: 540;
+}
+html[data-theme] h2 {
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.4px;
+}
+html[data-theme] h3 {
+  font-size: 17px;
+  line-height: 1.3;
+  letter-spacing: -0.25px;
+}
+html[data-theme] strong {
+  font-weight: 600;
+}
+
+/* Верхняя навигация заменяет визуальное положение боковой панели; адреса ссылок те же. */
+html[data-theme] .sidebar {
+  position: sticky;
+  inset: 0 0 auto;
+  z-index: 30;
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  background: var(--editorial-primary);
+  border: 0;
+  border-bottom: 1px solid #ffffff12;
+  box-shadow: none;
+}
+.nav-shell {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  max-width: 1280px;
+  min-height: 84px;
+  margin: 0 auto;
+  padding: 16px var(--page-gutter);
+}
+html[data-theme] .brand {
+  flex: 0 0 auto;
+  gap: 10px;
+  margin: 0;
+  color: #ffffff;
+  font-size: 25px;
+  font-weight: 540;
+  line-height: 1;
+  letter-spacing: -1px;
+}
+html[data-theme] .brand-symbol {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #c9b4fa5c;
+  border-radius: 9px;
+  color: var(--editorial-violet);
+  background: transparent;
+  box-shadow: none;
+}
+html[data-theme] .brand-symbol .icon {
+  width: 24px;
+  height: 24px;
+}
+html[data-theme] .brand-dot {
+  color: var(--editorial-violet);
+}
+.brand-wordmark small {
+  display: block;
+  margin-top: 7px;
+  color: #bcbac9;
+  font-size: 8px;
+  font-weight: 460;
+  line-height: 1;
+  letter-spacing: 1.8px;
+}
+html[data-theme] .sidebar nav {
+  display: flex;
+  flex: 1;
+  flex-direction: row;
+  justify-content: center;
+  gap: 1px;
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+html[data-theme] .nav-link {
+  position: relative;
+  width: auto;
+  min-height: 44px;
+  padding: 12px 11px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #bcbac9;
+  font-size: 12px;
+  font-weight: 460;
+  white-space: nowrap;
+}
+html[data-theme] .nav-link:hover,
+html[data-theme] .nav-link.active {
+  color: #ffffff;
+  background: #ffffff06;
+  box-shadow: none;
+  border-color: transparent;
+}
+html[data-theme] .nav-link.active::after {
+  position: absolute;
+  right: 11px;
+  bottom: 4px;
+  left: 11px;
+  height: 2px;
+  background: var(--editorial-violet);
+  content: "";
+}
+html[data-theme] .sidebar .nav-link .icon,
+html[data-theme] .nav-dot {
+  display: none;
+}
+html[data-theme] .topbar-actions {
+  flex: 0 0 auto;
+  gap: 16px;
+}
+html[data-theme] .local-status {
+  gap: 7px;
+  color: #bcbac9;
+  font-size: 11px;
+  white-space: nowrap;
+}
+html[data-theme] .local-status i {
+  width: 5px;
+  height: 5px;
+  background: #8ab6a9;
+}
+html[data-theme] .theme-toggle {
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #605875;
+  border-radius: 8px;
+  color: #f4f1fa;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 540;
+  box-shadow: none;
+}
+html[data-theme] .theme-toggle:hover {
+  background: #ffffff0a;
+}
+.nav-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border: 1px solid #605875;
+  border-radius: 8px;
+  color: #f4f1fa;
+  background: transparent;
+}
+.skip-link {
+  position: fixed;
+  top: -80px;
+  left: 20px;
+  z-index: 100;
+  padding: 12px 20px;
+  border-radius: 8px;
+  background: var(--editorial-violet);
+  color: var(--editorial-primary);
+}
+.skip-link:focus {
+  top: 12px;
+}
+
+/* Контейнер рабочего экрана и спокойная строка местоположения. */
+html[data-theme] .main-shell {
+  width: 100%;
+  min-width: 0;
+  margin-left: 0;
+  padding-top: 0;
+}
+html[data-theme] .topbar {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: 1280px;
+  min-height: 50px;
+  height: auto;
+  margin: 0 auto;
+  padding: 13px var(--page-gutter);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+}
+html[data-theme] .topbar strong {
+  color: var(--ink);
+  font-weight: 460;
+}
+html[data-theme] .topbar div span {
+  margin: 0 12px;
+  color: var(--muted);
+  opacity: 0.5;
+}
+.workspace-caption {
+  font-size: 10px;
+  letter-spacing: 0.2px;
+}
+html[data-theme] main {
+  max-width: 1280px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 0 var(--page-gutter);
+}
+
+/* Индиго-первый экран: крупный заголовок, воздушный ритм, лавандовый акцент. */
+html[data-theme] .page-heading {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  width: 100vw;
+  min-height: 210px;
+  margin: 0 calc(50% - 50vw) 36px;
+  padding: 44px max(var(--page-gutter), calc((100vw - 1200px) / 2));
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 90% 5%, #6d578b42, transparent 55%),
+    var(--editorial-primary);
+  border-bottom: 1px solid #ffffff0a;
+  color: #ffffff;
+}
+html[data-theme] .page-heading > div:not(.hero-portrait) {
+  position: relative;
+  z-index: 2;
+}
+html[data-theme] .page-heading h1 {
+  max-width: 900px;
+  margin: 14px 0 0;
+  color: #ffffff;
+  font-size: 48px;
+  font-weight: 460;
+  line-height: 1.04;
+  letter-spacing: -1.32px;
+}
+html[data-theme] .page-heading .purple {
+  color: var(--editorial-violet);
+}
+html[data-theme] .page-heading p {
+  margin: 16px 0 0;
+  color: #c5bfd3;
+  font-size: 15px;
+  font-weight: 460;
+  line-height: 1.6;
+}
+html[data-theme] .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: #c9b4fa;
+  font-size: 10px;
+  font-weight: 540;
+  line-height: 1.4;
+  letter-spacing: 1.5px;
+}
+html[data-theme] .eyebrow::before {
+  width: 22px;
+  height: 1px;
+  flex: 0 0 auto;
+  background: currentColor;
+  content: "";
+}
+html[data-theme] .comparison-hero {
+  min-height: 350px;
+  padding-top: 40px;
+  padding-bottom: 40px;
+  background: var(--editorial-primary);
+}
+html[data-theme] .comparison-hero h1 {
+  margin-top: 18px;
+  font-size: 64px;
+  font-weight: 540;
+  line-height: 0.98;
+  letter-spacing: -2px;
+}
+.hero-copy {
+  width: 60%;
+  max-width: 690px;
+}
+.hero-portrait {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 0;
+  width: 58%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 24%);
+  mask-image: linear-gradient(90deg, transparent, #000 24%);
+}
+.hero-portrait img {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: auto;
+  height: 100%;
+  max-width: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%);
+  mask-image: linear-gradient(90deg, transparent, #000 30%);
+}
+/* Слой индиго мягко соединяет края фотографии с фоном первого экрана. */
+.hero-portrait::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    #1b1938 20%,
+    #1b1938d9 40%,
+    transparent 70%
+  );
+  content: "";
+}
+html[data-theme] .page-heading .hero-button {
+  align-self: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  margin: 22px 0 0;
+  padding: 12px 20px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--editorial-violet);
+  color: var(--editorial-primary);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: none;
+}
+html[data-theme] .page-heading .hero-button:hover {
+  background: #dbcdfb;
+  transform: translateY(-1px);
+}
+
+/* Кнопки рабочих экранов: прямоугольная форма 8px, спокойные заливки и явный фокус. */
+html[data-theme] .btn {
+  min-height: 44px;
+  padding: 12px 18px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  box-shadow: none;
+}
+html[data-theme] .btn .icon {
+  width: 17px;
+  height: 17px;
+}
+html[data-theme] .btn-primary,
+html[data-theme] .btn-dark {
+  border: 1px solid transparent;
+  background: var(--editorial-primary);
+  color: #ffffff;
+  box-shadow: none;
+}
+html[data-theme="dark"] .btn-primary,
+html[data-theme="dark"] .btn-dark {
+  background: #c9b4fa;
+  color: #1b1938;
+}
+html[data-theme] .btn-primary:hover,
+html[data-theme] .btn-dark:hover {
+  filter: brightness(1.07);
+  box-shadow: none;
+}
+html[data-theme] .btn-secondary {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+}
+html[data-theme] .btn-secondary:hover {
+  border-color: var(--purple);
+  background: var(--surface-soft);
+}
+html[data-theme] a:focus-visible,
+html[data-theme] button:focus-visible {
+  outline: 2px solid #a38ccb;
+  outline-offset: 4px;
+}
+
+/* Фильтры сохраняют поля и параметры адреса; меняются только размеры и расположение. */
+html[data-theme] .filters {
+  align-items: flex-end;
+  gap: 20px;
+  margin-bottom: 24px;
+  padding: 20px 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: none;
+}
+html[data-theme] .filters label {
+  min-width: 0;
+}
+html[data-theme] .filters label span {
+  margin-bottom: 7px;
+  color: var(--muted);
+  font-size: 11px;
+}
+html[data-theme] .filters .basket-filter {
+  min-width: 160px;
+}
+html[data-theme] .filters input,
+html[data-theme] .filters select {
+  height: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+html[data-theme] .filters .btn {
+  align-self: flex-end;
+  margin: 0;
+}
+html[data-theme] .filter-divider {
+  height: 40px;
+  background: var(--border);
+}
+html[data-theme] .date-arrow {
+  align-self: center;
+  margin-top: 19px;
+  color: var(--muted);
+}
+
+/* Карточки показателей: главным остаётся минимум полной корзины, без декоративных чисел. */
+html[data-theme] .stats-grid {
+  gap: 20px;
+  margin-bottom: 24px;
+}
+html[data-theme] .stat-card {
+  min-width: 0;
+  min-height: 178px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: none;
+}
+html[data-theme] .stat-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 460;
+}
+html[data-theme] .stat-icon,
+html[data-theme] .stat-icon.green,
+html[data-theme] .stat-icon.lavender {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--purple);
+}
+html[data-theme] .stat-icon.green {
+  color: var(--green);
+}
+html[data-theme] .stat-value {
+  margin-top: 14px;
+  color: var(--ink);
+  font-size: 39px;
+  font-weight: 540;
+  line-height: 1.15;
+  letter-spacing: -1.4px;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme] .stat-value small,
+html[data-theme] .stat-card:not(.best-card) .stat-value small {
+  color: var(--muted);
+  font-size: 24px;
+  font-weight: 460;
+}
+html[data-theme] .stat-bottom {
+  min-height: 22px;
+  margin-top: 19px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+html[data-theme] .best-card {
+  border-color: #48405f;
+  background: linear-gradient(130deg, #1b1938, #29223f);
+  color: #ffffff;
+}
+html[data-theme] .best-card .stat-label,
+html[data-theme] .best-card .stat-value,
+html[data-theme] .best-card .stat-value small,
+html[data-theme] .best-card .stat-bottom {
+  color: #f2edf9;
+}
+html[data-theme] .best-card .stat-icon {
+  background: #c9b4fa14;
+  color: #c9b4fa;
+}
+html[data-theme] .light-badge {
+  padding: 4px 7px;
+  border: 1px solid #ffffff24;
+  border-radius: 4px;
+  background: #ffffff08;
+  color: #c9b4fa;
+  font-size: 9px;
+}
+html[data-theme] .white-dot {
+  background: #c9b4fa;
+}
+html[data-theme] .card-art {
+  display: none;
+}
+html[data-theme] .up {
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+html[data-theme] .change-badge {
+  padding: 5px 7px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 460;
+  letter-spacing: 0;
+}
+
+/* Рабочие панели, графики и рейтинг — плоские поверхности с тонкой рамкой. */
+html[data-theme] .analysis-grid {
+  grid-template-columns: minmax(0, 1.6fr) minmax(290px, 1fr);
+  gap: 20px;
+  margin-bottom: 24px;
+}
+html[data-theme] .panel,
+html[data-theme] .transfer-summary {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: none;
+}
+html[data-theme] .panel-heading {
+  padding: 24px 24px 18px;
+}
+html[data-theme] .panel-heading p {
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+html[data-theme] .unit-tag,
+html[data-theme] .count-tag {
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 10px;
+}
+html[data-theme] .chart-container {
+  height: 274px;
+  margin: 0 22px;
+}
+html[data-theme] .line-chart {
+  height: 355px;
+  margin: 0 24px 24px;
+}
+html[data-theme] .chart-legend,
+html[data-theme] .chart-legend span {
+  color: var(--muted);
+  font-size: 11px;
+}
+html[data-theme] .chart-legend {
+  gap: 20px;
+  margin: 18px 16px 22px;
+}
+html[data-theme] .purple-bg {
+  background: linear-gradient(
+    90deg,
+    var(--chart-full) 50%,
+    var(--chart-other) 50%
+  );
+}
+html[data-theme] .pale-bg {
+  background: var(--chart-missing);
+}
+html[data-theme] .store-row {
+  gap: 12px;
+  margin: 0 16px 7px;
+  padding: 16px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+html[data-theme] .store-row.winner {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+html[data-theme] .store-avatar,
+html[data-theme] .store-avatar.color-2,
+html[data-theme] .store-avatar.color-3 {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  background: var(--surface-soft);
+  color: var(--purple);
+}
+html[data-theme] .store-info strong,
+html[data-theme] .store-total strong {
+  font-size: 13px;
+  font-weight: 540;
+}
+html[data-theme] .store-info small,
+html[data-theme] .store-total small {
+  color: var(--muted);
+  font-size: 10px;
+}
+html[data-theme] .good {
+  color: var(--green);
+}
+html[data-theme] .warning,
+html[data-theme] .section-caption,
+html[data-theme] .muted {
+  color: var(--muted);
+}
+html[data-theme] .info-note,
+html[data-theme] .panel-footnote {
+  gap: 8px;
+  padding: 16px 24px;
+  border-color: var(--border);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* Таблицы сохраняют суммы и статусы; оттенок колонки обозначает сравнение, а не новый расчёт. */
+html[data-theme] table {
+  font-size: 13px;
+}
+html[data-theme] th {
+  padding: 14px 20px;
+  border-color: var(--border);
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 540;
+  letter-spacing: 0;
+}
+html[data-theme] td {
+  padding: 17px 20px;
+  border-color: var(--border);
+  color: var(--ink);
+}
+html[data-theme] td strong {
+  font-weight: 540;
+}
+html[data-theme] .number {
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme] .currency {
+  color: var(--muted);
+}
+html[data-theme] .product-symbol {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--surface-soft);
+  color: var(--purple);
+}
+html[data-theme] .best-column {
+  background: var(--accent-soft);
+}
+html[data-theme] .table-best {
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--purple);
+  font-size: 8px;
+}
+html[data-theme] .missing-price {
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 10px;
+}
+html[data-theme] tfoot td {
+  padding: 20px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 540;
+}
+html[data-theme] tfoot small:not(.good):not(.warning),
+html[data-theme] .partial-total {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 460;
+}
+html[data-theme] .purple,
+html[data-theme] .text-link {
+  color: var(--purple);
+}
+html[data-theme] .text-link {
+  font-size: 12px;
+  font-weight: 540;
+}
+
+/* Формы: одинаковая высота 44px, ясные подписи и контрастный фокус без сильного свечения. */
+html[data-theme] .manage-grid {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 20px;
+}
+html[data-theme] .stack-form {
+  gap: 18px;
+  padding: 24px;
+  border-color: var(--border);
+}
+html[data-theme] .stack-form label {
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+html[data-theme] input,
+html[data-theme] select {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 460;
+  box-shadow: none;
+}
+html[data-theme] input::placeholder {
+  color: var(--muted);
+  opacity: 0.65;
+}
+html[data-theme] input:focus,
+html[data-theme] select:focus {
+  border-color: #a38ccb;
+  outline: 2px solid #a38ccb33;
+  outline-offset: 1px;
+}
+html[data-theme] .form-help {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+html[data-theme] .field-error,
+html[data-theme] .flash {
+  font-size: 12px;
+  line-height: 1.6;
+}
+html[data-theme] .flash:not(.error) {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+html[data-theme] .icon-button {
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+html[data-theme] .icon-button:hover {
+  background: var(--surface-soft);
+  color: var(--purple);
+}
+html[data-theme] .empty {
+  padding: 44px 24px;
+}
+html[data-theme] .empty h2,
+html[data-theme] .empty h3 {
+  color: var(--ink);
+}
+html[data-theme] .empty p {
+  color: var(--muted);
+  font-size: 14px;
+}
+html[data-theme] .price-forms {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 20px;
+}
+html[data-theme] .catalog-forms {
+  gap: 20px;
+}
+html[data-theme] .price-forms > .panel .stack-form {
+  padding: 0 24px 24px;
+}
+html[data-theme] .catalog-forms .stack-form {
+  padding: 24px;
+}
+html[data-theme] .inline-filters select {
+  max-width: 190px;
+  font-size: 12px;
+}
+
+/* Корзины и чек: все три магазина, пропуски, формулы строк и смешанный минимум сохранены. */
+html[data-theme] .basket-layout {
+  grid-template-columns: 260px minmax(0, 1fr);
+}
+html[data-theme] .basket-list {
+  padding: 16px;
+}
+html[data-theme] .basket-choice {
+  gap: 10px;
+  min-height: 48px;
+  padding: 12px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 540;
+}
+html[data-theme] .basket-choice.selected {
+  background: var(--accent-soft);
+  color: var(--purple);
+}
+html[data-theme] .basket-list + .stack-form {
+  border-color: var(--border);
+}
+html[data-theme] .receipt-controls {
+  padding: 4px 24px 0;
+}
+html[data-theme] .receipt-controls > label {
+  gap: 7px;
+  color: var(--muted);
+  font-size: 11px;
+}
+html[data-theme] .receipt-controls input {
+  font-size: 14px;
+}
+html[data-theme] .receipt-table {
+  min-width: 820px;
+}
+html[data-theme] .receipt-table th,
+html[data-theme] .receipt-table td {
+  padding: 15px 14px;
+}
+html[data-theme] .receipt-store-heading {
+  min-width: 165px;
+}
+html[data-theme] .receipt-store-heading label {
+  color: var(--muted);
+  font-size: 10px;
+}
+html[data-theme] .receipt-store-heading select {
+  min-height: 44px;
+  font-size: 12px;
+}
+html[data-theme] .receipt-equation {
+  font-size: 12px;
+}
+html[data-theme] .receipt-unit-price {
+  color: var(--muted);
+  font-size: 10px;
+}
+html[data-theme] .receipt-line-total {
+  margin-top: 7px;
+  font-size: 14px;
+  font-weight: 540;
+}
+html[data-theme] .receipt-minimum {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--purple);
+}
+html[data-theme] .receipt-minimum .receipt-line-total {
+  color: var(--purple);
+}
+html[data-theme] .receipt-mixed {
+  padding: 24px;
+  border-color: var(--border);
+  background: var(--accent-soft);
+}
+html[data-theme] .receipt-mixed strong {
+  font-size: 14px;
+  font-weight: 540;
+}
+html[data-theme] .receipt-mixed p {
+  color: var(--muted);
+  font-size: 11px;
+}
+html[data-theme] .receipt-mixed-total {
+  color: var(--purple);
+  font-size: 30px;
+  font-weight: 540;
+  letter-spacing: -0.8px;
+}
+
+/* Перенос данных: спокойная сводка, равноправные форматы и заметные сообщения об ошибках. */
+html[data-theme] .transfer-summary {
+  gap: 24px;
+  padding: 24px;
+}
+html[data-theme] .transfer-summary strong {
+  color: var(--purple);
+  font-size: 28px;
+  font-weight: 540;
+}
+html[data-theme] .transfer-summary span {
+  color: var(--muted);
+  font-size: 11px;
+}
+html[data-theme] .download-buttons {
+  gap: 8px;
+}
+html[data-theme] .download-buttons .btn {
+  font-size: 12px;
+}
+html[data-theme] .transfer-grid .info-note {
+  padding: 16px 0 0;
+}
+html[data-theme] input[type="file"] {
+  font-size: 12px;
+  line-height: 1.6;
+}
+html[data-theme] input[type="file"]::file-selector-button {
+  margin-right: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font: inherit;
+}
+
+/* Опасные действия сохраняют красный цвет и серое disabled-состояние из theme.css. */
+html[data-theme] .reset-dialog {
+  width: min(520px, calc(100% - 32px));
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 8px 24px #00000030;
+}
+html[data-theme] .reset-dialog h2 {
+  font-size: 24px;
+}
+html[data-theme] .reset-dialog p {
+  color: var(--muted);
+  font-size: 13px;
+}
+html[data-theme] .reset-actions {
+  gap: 12px;
+}
+html[data-theme] .reset-delete:not(:disabled) {
+  color: #ffffff;
+}
+
+/* Завершающий бирюзовый блок — один следующий шаг, ведущий к уже существующему экрану. */
+html[data-theme] .closing-band {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+  margin-top: 64px;
+  padding: 48px 56px;
+  overflow: hidden;
+  border: 1px solid #ffffff0a;
+  border-radius: 12px;
+  background: var(--editorial-teal);
+  color: #ffffff;
+}
+.band-eyebrow {
+  display: block;
+  margin-bottom: 16px;
+  color: #a0c8bf;
+  font-size: 9px;
+  font-weight: 540;
+  letter-spacing: 1.7px;
+}
+html[data-theme] .closing-band h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 32px;
+  font-weight: 540;
+  line-height: 1.13;
+  letter-spacing: -0.75px;
+}
+html[data-theme] .closing-band p {
+  margin: 16px 0 0;
+  color: #b6c9c5;
+  font-size: 12px;
+}
+html[data-theme] .closing-button {
+  flex: 0 0 auto;
+  gap: 14px;
+  border: 1px solid #ffffff;
+  background: #ffffff;
+  color: var(--editorial-teal);
+  font-size: 13px;
+}
+html[data-theme] .closing-button:hover {
+  background: #e7f0ec;
+  border-color: #e7f0ec;
+}
+
+/* Подвал сохраняет пометку о вымышленных данных и пояснение локального хранения. */
+html[data-theme] .site-footer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 32px;
+  margin: 0;
+  padding: 32px 0 36px;
+  border: 0;
+  color: var(--muted);
+}
+.footer-brand {
+  display: grid;
+  gap: 7px;
+}
+html[data-theme] .footer-brand strong {
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 540;
+  letter-spacing: -0.8px;
+}
+.footer-brand span {
+  font-size: 11px;
+}
+.footer-detail {
+  max-width: 560px;
+}
+.footer-links {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 20px;
+  font-size: 11px;
+}
+.footer-links a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--border);
+}
+.footer-links span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.footer-detail p {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 14px 0 0;
+  font-size: 10px;
+  line-height: 1.6;
+}
+html[data-theme] .site-footer .icon {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+}
+
+/* Ноутбук и планшет: поля не сжимаются до нечитаемой ширины, сетки перестраиваются. */
+@media (max-width: 1190px) {
+  .nav-shell {
+    gap: 14px;
+  }
+  html[data-theme] .local-status {
+    display: none;
+  }
+  html[data-theme] .nav-link {
+    padding-right: 9px;
+    padding-left: 9px;
+  }
+  html[data-theme] .comparison-hero h1 {
+    font-size: 56px;
+  }
+}
+@media (max-width: 1050px) {
+  .brand-wordmark small {
+    display: none;
+  }
+  html[data-theme] .brand {
+    font-size: 22px;
+  }
+  html[data-theme] .brand-symbol {
+    width: 32px;
+    height: 32px;
+  }
+  .nav-shell {
+    gap: 12px;
+  }
+  html[data-theme] .nav-link {
+    padding-right: 7px;
+    padding-left: 7px;
+    font-size: 11px;
+  }
+  html[data-theme] .filters {
+    gap: 12px;
+    padding: 20px;
+  }
+  html[data-theme] .filter-divider,
+  html[data-theme] .date-arrow {
+    display: none;
+  }
+  html[data-theme] .filters label {
+    flex: 1;
+  }
+  html[data-theme] .basket-layout {
+    grid-template-columns: 1fr;
+  }
+  html[data-theme] .basket-layout > .panel:first-child {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  html[data-theme] .basket-layout > .panel:first-child > .panel-heading {
+    grid-column: 1 / -1;
+  }
+  html[data-theme] .basket-list + .stack-form {
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  html[data-theme] {
+    --page-gutter: 28px;
+  }
+  html[data-theme] .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html[data-theme] .stat-card:last-child {
+    grid-column: 1 / -1;
+  }
+  html[data-theme] .analysis-grid {
+    grid-template-columns: 1fr;
+  }
+  html[data-theme] .nav-link {
+    font-size: 10px;
+    padding: 12px 6px;
+  }
+  html[data-theme] .brand-symbol {
+    display: none;
+  }
+  html[data-theme] .theme-toggle {
+    padding: 10px;
+  }
+  html[data-theme] .theme-toggle #theme-label {
+    display: none;
+  }
+}
+
+/* Телефон: меню раскрывается кнопкой; без JavaScript все ссылки остаются доступны. */
+@media (max-width: 767px) {
+  html[data-theme] {
+    --page-gutter: 20px;
+    scroll-padding-top: 90px;
+  }
+  .nav-shell {
+    position: relative;
+    flex-wrap: wrap;
+    gap: 10px;
+    min-height: 72px;
+    padding: 14px 20px;
+  }
+  html[data-theme] .brand {
+    margin-right: auto;
+    font-size: 24px;
+  }
+  html[data-theme] .brand-symbol {
+    display: flex;
+    width: 32px;
+    height: 32px;
+  }
+  html[data-theme] .theme-toggle {
+    min-height: 44px;
+    padding: 11px;
+  }
+  html[data-theme] .theme-toggle #theme-label {
+    display: none;
+  }
+  html[data-theme] .topbar-actions {
+    order: 2;
+  }
+  .nav-toggle {
+    order: 3;
+  }
+  html[data-theme] .sidebar nav {
+    position: static;
+    order: 4;
+    flex: 0 0 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    width: 100%;
+    padding: 12px 0 4px;
+  }
+  html[data-theme] .nav-link {
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 44px;
+    padding: 12px;
+    font-size: 14px;
+  }
+  html[data-theme] .sidebar .nav-link .icon {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
+  html[data-theme] .nav-link.active::after {
+    inset: 10px auto 10px 0;
+    width: 2px;
+    height: auto;
+  }
+  html[data-nav-ready="true"] .nav-toggle {
+    display: inline-flex;
+  }
+  html[data-nav-ready="true"] .sidebar nav {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    padding: 12px 20px 20px;
+    background: var(--editorial-primary);
+    border-bottom: 1px solid #605875;
+  }
+  html[data-nav-ready="true"] .sidebar nav:not([data-open="true"]) {
+    display: none;
+  }
+  html[data-theme] .topbar {
+    min-height: 44px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    font-size: 10px;
+  }
+  .workspace-caption {
+    display: none;
+  }
+  html[data-theme] .page-heading {
+    min-height: 180px;
+    margin-bottom: 28px;
+    padding-top: 32px;
+    padding-bottom: 32px;
+  }
+  html[data-theme] .page-heading h1 {
+    margin-top: 15px;
+    font-size: 36px;
+    line-height: 1.02;
+    letter-spacing: -1px;
+  }
+  html[data-theme] .page-heading p {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  html[data-theme] .eyebrow {
+    gap: 8px;
+    font-size: 9px;
+    letter-spacing: 1.1px;
+  }
+  html[data-theme] .eyebrow::before {
+    width: 15px;
+  }
+  html[data-theme] .comparison-hero {
+    min-height: 410px;
+    padding-top: 30px;
+    padding-bottom: 168px;
+  }
+  .hero-copy {
+    width: 100%;
+    max-width: none;
+  }
+  html[data-theme] .comparison-hero h1 {
+    max-width: 370px;
+    font-size: 40px;
+    line-height: 0.99;
+    letter-spacing: -1.25px;
+  }
+  html[data-theme] .comparison-hero p {
+    margin-top: 14px;
+    font-size: 13px;
+  }
+  html[data-theme] .page-heading .hero-button {
+    margin-top: 18px;
+  }
+  .hero-portrait {
+    inset: auto 0 0 auto;
+    width: 100%;
+    height: 170px;
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 12%);
+    mask-image: linear-gradient(180deg, transparent, #000 12%);
+  }
+  .hero-portrait img {
+    top: auto;
+    bottom: -65px;
+    height: 240px;
+  }
+  html[data-theme] .filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    padding: 20px;
+  }
+  html[data-theme] .filters .basket-filter {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  html[data-theme] .filters .btn {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  html[data-theme] .filters input,
+  html[data-theme] .filters select {
+    width: 100%;
+    font-size: 14px;
+  }
+  html[data-theme] .stats-grid,
+  html[data-theme] .analysis-grid,
+  html[data-theme] .manage-grid,
+  html[data-theme] .price-forms {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  html[data-theme] .stat-card {
+    min-height: 164px;
+    padding: 22px;
+  }
+  html[data-theme] .stat-value {
+    font-size: 38px;
+  }
+  html[data-theme] .stat-bottom {
+    margin-top: 15px;
+    font-size: 11px;
+  }
+  html[data-theme] .panel-heading {
+    flex-wrap: wrap;
+    padding: 22px 20px 18px;
+  }
+  html[data-theme] .panel-heading h2 {
+    font-size: 19px;
+  }
+  html[data-theme] .chart-container {
+    height: 260px;
+    margin-right: 14px;
+    margin-left: 14px;
+  }
+  html[data-theme] .line-chart {
+    height: 300px;
+  }
+  html[data-theme] .chart-legend {
+    gap: 12px;
+    font-size: 10px;
+  }
+  html[data-theme] .chart-legend span {
+    font-size: 10px;
+  }
+  html[data-theme] .store-info small,
+  html[data-theme] .store-total small {
+    font-size: 11px;
+  }
+  html[data-theme] .stack-form,
+  html[data-theme] .catalog-forms .stack-form {
+    padding: 20px;
+  }
+  html[data-theme] .price-forms > .panel .stack-form {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+  html[data-theme] input,
+  html[data-theme] select {
+    font-size: 16px;
+  }
+  html[data-theme] .form-help {
+    font-size: 12px;
+  }
+  html[data-theme] .basket-layout > .panel:first-child {
+    display: block;
+  }
+  html[data-theme] .basket-list + .stack-form {
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+  html[data-theme] .receipt-controls {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+  html[data-theme] .receipt-controls > label {
+    width: 100%;
+  }
+  html[data-theme] .receipt-controls input {
+    width: 100%;
+    max-width: none;
+  }
+  html[data-theme] .receipt-mixed {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+    padding: 20px;
+  }
+  html[data-theme] .receipt-mixed-total {
+    font-size: 29px;
+  }
+  html[data-theme] .transfer-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    padding: 20px;
+  }
+  html[data-theme] .transfer-summary div {
+    min-width: 0;
+  }
+  html[data-theme] .transfer-summary strong {
+    font-size: 26px;
+  }
+  html[data-theme] .transfer-summary span {
+    font-size: 10px;
+  }
+  html[data-theme] .download-buttons .btn {
+    flex: 1 1 auto;
+  }
+  html[data-theme] .info-note,
+  html[data-theme] .panel-footnote {
+    padding: 15px 20px;
+    font-size: 11px;
+  }
+  html[data-theme] .icon-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  html[data-theme] .closing-band {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 28px;
+    margin-top: 40px;
+    padding: 32px 28px;
+  }
+  html[data-theme] .closing-band h2 {
+    font-size: 28px;
+  }
+  html[data-theme] .closing-band p {
+    font-size: 12px;
+  }
+  html[data-theme] .closing-button {
+    justify-content: space-between;
+    width: 100%;
+  }
+  html[data-theme] .site-footer {
+    flex-direction: column;
+    gap: 24px;
+    padding: 28px 0;
+  }
+  .footer-links {
+    justify-content: flex-start;
+    gap: 16px;
+  }
+  .footer-links span {
+    flex-basis: 100%;
+  }
+  .footer-detail p {
+    justify-content: flex-start;
+    margin-top: 16px;
+  }
+  html[data-theme] .reset-dialog {
+    padding: 24px;
+  }
+  html[data-theme] .reset-actions .btn {
+    min-height: 44px;
+  }
+}
+
+/* Предпочтение уменьшенного движения относится и к новым кнопкам первого экрана. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] .page-heading .hero-button:hover {
+    transform: none;
+  }
+}
