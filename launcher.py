@@ -5,15 +5,16 @@
 
 """Bootstrap the local environment and open the application in a browser."""
 
+from contextlib import closing
 import hashlib
+from http.client import HTTPConnection, HTTPException
 import json
 import os
 from pathlib import Path
 import socket
 import subprocess
 import time
-from urllib.error import URLError
-from urllib.request import urlopen
+from urllib.parse import urlsplit
 import venv
 import webbrowser
 
@@ -62,15 +63,22 @@ def expected_instance():
 # Чужая программа на том же порте не считается уже запущенным приложением.
 def is_running(url=None):
     try:
-        with urlopen((url or URL) + "/health", timeout=1) as response:
-            payload = json.load(response)
-            return (
-                isinstance(payload, dict)
-                and payload.get("instance") == expected_instance()
-                and payload.get("source_version") == source_version()
-            )
-    except (URLError, OSError, ValueError):
+        # Проверяем локальный порт напрямую: другой сайт может ответить HTML,
+        # перенаправлением или оборвать ответ. Ни один такой ответ не останавливает запуск.
+        port = urlsplit(url or URL).port
+        with closing(HTTPConnection(HOST, port, timeout=1)) as connection:
+            connection.request("GET", "/health")
+            with connection.getresponse() as response:
+                if response.status != 200:
+                    return False
+                payload = json.load(response)
+    except (HTTPException, OSError, ValueError):
         return False
+    return (
+        isinstance(payload, dict)
+        and payload.get("instance") == expected_instance()
+        and payload.get("source_version") == source_version()
+    )
 
 
 # Возвращает основной адрес и последний сохранённый порт без повторений.
@@ -134,22 +142,39 @@ def prepare_environment():
     return python
 
 
+# Печатает рабочий адрес даже при ошибке открытия браузера. Сервер продолжает работать.
+def open_site(address):
+    print(f"Сайт открыт по адресу {address}", flush=True)
+    try:
+        opened = webbrowser.open(address)
+    except (OSError, webbrowser.Error) as error:
+        print(f"Ошибка запуска браузера — {error}", flush=True)
+        opened = False
+    if not opened:
+        print("Автоматически открыть браузер не удалось.", flush=True)
+    print("Если вкладка не появилась, вставьте этот адрес в браузер.", flush=True)
+
+
 # Сначала ищет работающую копию, затем готовит окружение и запускает сервер.
 # Открывает браузер только после /health; при завершении останавливает дочерний процесс.
 def main():
-    os.chdir(ROOT)
-    for address in known_addresses():
-        if is_running(address):
-            webbrowser.open(address)
-            print("Приложение уже работает. Открываю его в браузере.")
-            return 0
     server = None
     try:
+        os.chdir(ROOT)
+        for address in known_addresses():
+            if is_running(address):
+                print(
+                    "Приложение уже работает. Оставьте окно сервера открытым.",
+                    flush=True,
+                )
+                open_site(address)
+                return 0
+        # Выбираем порт после установки библиотек, непосредственно перед запуском сервера.
+        python = prepare_environment()
         port = free_port()
         address = f"http://{HOST}:{port}"
         if port != PORT:
             print(f"Порт {PORT} занят. Использую свободный порт {port}.", flush=True)
-        python = prepare_environment()
         environment = os.environ.copy()
         environment["BASKET_PORT"] = str(port)
         server = subprocess.Popen(
@@ -169,11 +194,10 @@ def main():
             time.sleep(0.1)
         PORT_FILE.parent.mkdir(parents=True, exist_ok=True)
         PORT_FILE.write_text(str(port), encoding="ascii")
-        print(f"Сайт открыт по адресу {address}", flush=True)
         print(
             "Это окно можно свернуть. Для завершения работы нажмите Ctrl+C.", flush=True
         )
-        webbrowser.open(address)
+        open_site(address)
         return server.wait()
     except KeyboardInterrupt:
         return 0

@@ -2,6 +2,7 @@
 # Локальные серверы и временные базы позволяют проверять запуск без рабочей БД.
 # Открытие настоящего окна браузера заменяется контролируемой функцией.
 
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 from pathlib import Path
 import socket
@@ -10,14 +11,18 @@ import sys
 import threading
 from urllib.request import urlopen
 
+import pytest
 from werkzeug.serving import make_server
 
 from app import create_app
 import launcher
 
 
-# Проверяет повторное открытие только сервера с нужной базой и текущей версией файлов.
-def test_reuses_only_the_matching_application(tmp_path, monkeypatch):
+# При повторном запуске адрес виден даже при отказе браузера открыть вкладку.
+@pytest.mark.parametrize("browser_opened", [True, False])
+def test_reuses_only_the_matching_application(
+    tmp_path, monkeypatch, capsys, browser_opened
+):
     database = str(tmp_path / "launch.sqlite3")
     application = create_app(
         {"TESTING": True, "SECRET_KEY": "launch-test", "DATABASE": database}
@@ -29,11 +34,22 @@ def test_reuses_only_the_matching_application(tmp_path, monkeypatch):
     monkeypatch.setattr(launcher, "URL", url)
     monkeypatch.setenv("BASKET_DATABASE", database)
     opened = []
-    monkeypatch.setattr(launcher.webbrowser, "open", lambda value: opened.append(value))
+
+    # Windows может вернуть False, если не удалось открыть адрес через браузер по умолчанию.
+    def open_browser(value):
+        opened.append(value)
+        return browser_opened
+
+    monkeypatch.setattr(launcher.webbrowser, "open", open_browser)
     try:
         assert launcher.is_running()
         assert launcher.main() == 0
         assert opened == [url]
+        output = capsys.readouterr().out
+        assert f"Сайт открыт по адресу {url}" in output
+        if not browser_opened:
+            assert "Автоматически открыть браузер не удалось" in output
+        assert launcher.is_running()
         application.config["SOURCE_VERSION"] = "old-build"
         assert not launcher.is_running()
         application.config["SOURCE_VERSION"] = launcher.source_version()
@@ -71,8 +87,11 @@ def test_dependency_setup_is_repeated_only_when_requirements_change(
     assert len(installs) == 2
 
 
-# Проверяет, что браузер открывается после готовности сервера и создания базы.
-def test_launcher_starts_server_before_opening_browser(tmp_path, monkeypatch):
+# Сервер готов до открытия вкладки и остаётся доступен, если открытие вызвало ошибку.
+@pytest.mark.parametrize("browser_error", [False, True])
+def test_launcher_starts_server_before_opening_browser(
+    tmp_path, monkeypatch, capsys, browser_error
+):
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
@@ -86,6 +105,7 @@ def test_launcher_starts_server_before_opening_browser(tmp_path, monkeypatch):
     monkeypatch.setattr(launcher, "prepare_environment", lambda: Path(sys.executable))
     original_popen = subprocess.Popen
     processes = []
+    served_after_browser = []
 
     # Запускает настоящий временный сервер с подавленным выводом и запоминает процесс.
     def start_server(command, **options):
@@ -96,35 +116,58 @@ def test_launcher_starts_server_before_opening_browser(tmp_path, monkeypatch):
             **options,
         )
         processes.append(process)
+        wait = process.wait
+
+        # Когда помощник переходит в рабочее ожидание, убеждаемся, что сайт ещё доступен.
+        def finish_after_check(timeout=None):
+            if timeout is None:
+                with urlopen(url, timeout=2) as response:
+                    served_after_browser.append(response.status)
+                process.terminate()
+                return wait(timeout=5)
+            return wait(timeout=timeout)
+
+        process.wait = finish_after_check
         return process
 
     monkeypatch.setattr(launcher.subprocess, "Popen", start_server)
     opened = []
 
-    # Заменяет браузер: проверяет готовность локального сервера и завершает тестовый процесс.
+    # Заменяет браузер и проверяет готовность сервера ещё до перехода в ожидание.
     def open_browser(value):
         with urlopen(value + "/health", timeout=2) as response:
             assert json.load(response)["instance"] == launcher.expected_instance()
         with urlopen(value, timeout=2) as response:
             assert response.status == 200
         opened.append(value)
-        processes[0].terminate()
+        if browser_error:
+            raise OSError("Не удалось открыть приложение для HTTP")
         return True
 
     monkeypatch.setattr(launcher.webbrowser, "open", open_browser)
     launcher.main()
     assert opened == [url]
+    assert served_after_browser == [200]
+    assert f"Сайт открыт по адресу {url}" in capsys.readouterr().out
     assert processes[0].poll() is not None
     assert Path(database).is_file()
 
 
-# Проверяет обход занятого порта и повторное использование уже запущенной копии на новом порте.
-def test_busy_port_uses_another_address_and_reuses_it(tmp_path, monkeypatch):
-    foreign_db = str(tmp_path / "other.sqlite3")
-    foreign_app = create_app(
-        {"TESTING": True, "SECRET_KEY": "test", "DATABASE": foreign_db}
-    )
-    foreign_server = make_server("127.0.0.1", 0, foreign_app)
+# Чужой сайт с оборванным ответом /health оставляем работать на его порте.
+def test_busy_port_uses_another_address_and_reuses_it(tmp_path, monkeypatch, capsys):
+    class OtherSite(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = b"<h1>Another project</h1>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            # Имитируем оборванный ответ на служебный адрес от другого сайта.
+            self.send_header(
+                "Content-Length", str(len(body) + (self.path == "/health"))
+            )
+            self.end_headers()
+            self.wfile.write(body)
+
+    foreign_server = HTTPServer(("127.0.0.1", 0), OtherSite)
     thread = threading.Thread(target=foreign_server.serve_forever, daemon=True)
     thread.start()
     base_url = f"http://127.0.0.1:{foreign_server.server_port}"
@@ -168,8 +211,9 @@ def test_busy_port_uses_another_address_and_reuses_it(tmp_path, monkeypatch):
         assert len(opened) == 2 and opened[0] == opened[1]
         assert target_db.is_file()
         assert port_file.is_file()
-        with urlopen(base_url + "/health", timeout=2) as response:
-            assert json.load(response)["instance"] == launcher.instance_id(foreign_db)
+        assert capsys.readouterr().out.count(f"Сайт открыт по адресу {opened[0]}") == 2
+        with urlopen(base_url, timeout=2) as response:
+            assert response.read() == b"<h1>Another project</h1>"
     finally:
         for process in processes:
             if process.poll() is None:
